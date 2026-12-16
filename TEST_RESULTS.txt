@@ -1,0 +1,140 @@
+
+Measurement engine (synthetic skeleton with KNOWN angles)
+  ✓ torso forward/side & neck forward recovered exactly at yaw 0°
+  ✓ torso forward/side & neck forward recovered exactly at yaw 20°
+  ✓ torso forward/side & neck forward recovered exactly at yaw 45°
+  ✓ torso forward/side & neck forward recovered exactly at yaw 60°
+  ✓ torso forward/side & neck forward recovered exactly at yaw 90°
+  ✓ sign conventions: forward lean +, lean to person's right +, head tilt right +
+  ✓ upright posture measures ~0 (no phantom offsets)
+  ✓ confidence: side-type angles collapse in profile, depth-type are weaker face-on
+  ✓ hips not visible: torso confidence is reduced, shoulder-line side tilt still usable
+  ✓ missing ears => neck metrics are NULL (never 0)
+  ✓ one ear visible (profile): neck forward still measured, neck side N/A
+  ✓ shoulders not visible => measurement refuses (ok:false)
+  ✓ landmarks outside the frame are treated as invisible even with high visibility score
+
+Orientation estimation
+  ✓ yaw estimate follows the true body yaw
+  ✓ hidden far ear raises the estimate towards profile
+  ✓ label does not flicker around a threshold (hysteresis + dwell)
+  ✓ label does change after a sustained turn: FRONT -> DIAGONAL -> SIDE
+  ✓ a brief spike (< dwell time) does not change the label
+
+Temporal filter (jitter vs responsiveness)
+  ✓ reduces jitter on a still signal
+  ✓ follows a real 20° movement quickly (little lag)
+  ✓ filter is reset when a measurement becomes unavailable (no stale values)
+
+Posture classification
+  ✓ GOOD / WARNING / INCORRECT / TRACKING_LOST
+  ✓ hysteresis: stays INCORRECT until below 85 % of the threshold
+  ✓ messages name the right problem and direction
+
+Alert timer
+  ✓ does not alert for a brief deviation
+  ✓ alerts once after the configured delay and reports countdown
+  ✓ returning to good posture resets the timer
+  ✓ losing tracking resets the timer
+  ✓ cool-down: no rapid re-beeping; repeats after >= 8 s
+  ✓ delay is clamped to 2..30 s and can change while running
+
+Audio (Web Audio mocked - REAL sound still needs a browser, see README)
+  ✓ playAlert creates and starts multiple oscillators (multi-tone)
+  ✓ suspended context is resumed before playing
+  ✓ blocked audio is reported honestly (ok:false), not silently ignored
+Audio alert failed: Error: This browser does not support the Web Audio API.
+    at AudioManager._ensureContext (file:///mnt/data/v3/PostureVision/js/audio.js:35:22)
+    at AudioManager.playAlert (file:///mnt/data/v3/PostureVision/js/audio.js:68:24)
+    at file:///mnt/data/v3/PostureVision/tests/unit.mjs:194:55
+    at testAsync (file:///mnt/data/v3/PostureVision/tests/harness.mjs:9:15)
+    at run (file:///mnt/data/v3/PostureVision/tests/unit.mjs:193:9)
+    at async file:///mnt/data/v3/PostureVision/tests/run-core.mjs:6:1
+  ✓ unsupported browser is handled without throwing
+
+Calibration
+  ✓ averages many frames into a median reference (not a single frame)
+  ✓ rejects calibration if the person moved (large spread)
+  ✓ does not save a baseline when too few landmarks are reliable
+  ✓ times out if frames are invalid (tracking keeps dropping)
+  ✓ reference store round-trips and survives broken storage
+
+Session statistics
+  ✓ only classified frames count towards posture %; lost time is separate
+  ✓ no data => percent is null (shown as —, not 0 % or 100 %)
+  ✓ a frozen tab cannot inflate statistics (dt is capped)
+  ✓ uncalibrated time is never counted as good or bad
+
+Static checks
+  ✓ every JavaScript file passes syntax validation (node --check)
+  ✓ no duplicate element ids in index.html
+  ✓ every id the dashboard needs exists in index.html
+  ✓ every dashboard.el[...] / on(...) / getElementById(...) reference in JS is a known, existing id
+  ✓ dynamically built ids (card-*, current-*, *-delta, *-bar, *-note, model-*, calibration-*) exist
+  ✓ CSS defines every state class toggled from JavaScript
+  ✓ script/stylesheet files referenced by index.html exist
+  ✓ all relative module imports resolve
+  ✓ no random / simulated values and no hardware references in application code
+  ✓ no manual view / posture selection controls in the UI
+  ✓ reference browser-storage calls are guarded
+
+Local history and reporting
+  ✓ session normalization separates good, warning and bad and excludes lost time
+  ✓ no classified tracking has no percentage
+  ✓ aggregate weights sessions by actual classified time
+  ✓ history persists and reloads
+  ✓ storage failure is reported, not silently treated as success
+  ✓ corrupt history is handled safely
+  ✓ CSV includes UTC date and real session measures
+  ✓ archive retention is limited to 500 sessions
+
+Behavioral intelligence / V3
+  ✓ weighted quality excludes unknown time
+  ✓ repeat alerts form a single corrected episode
+  ✓ tracking loss never counts as successful correction
+  ✓ history aggregates weighted score and distinct alerts
+  ✓ prediction requires three alerted sessions and uses median
+  ✓ history normalizes event data and preserves hourly segments
+  ✓ rolling score excludes tracking unavailable
+  ✓ arm counter requires stable raised and lowered states
+  ✓ occluded wrists reset hold timer
+
+71 passed, 0 failed
+
+BROWSER SMOKE
+PASS startup
+PASS navigate history
+PASS navigate coach
+PASS navigate settings
+PASS navigate live
+PASS calibration navigation
+PASS theme
+PASS threshold
+PASS break timer
+PASS session save
+PASS CSV export
+PASS clear history
+PASS camera click / denied permission
+PASS no uncaught browser errors
+
+ADVANCED BROWSER
+PASS navigation overview
+PASS navigation live
+PASS navigation history
+PASS navigation coach
+PASS navigation settings
+PASS navigation assessment
+PASS navigation exercise
+PASS navigation demo
+PASS navigation technical
+PASS desktop layout / start control visible
+PASS visualization controls while 3D CDN blocked
+PASS assessment
+PASS context-aware empty-state coach
+PASS simulated landmark measurement and sustained alert
+PASS correction response in simulator
+PASS labelled demo export
+PASS real/demo isolation
+PASS analytics period filter
+PASS exercise permission failure handling
+PASS no uncaught JS errors with external dependencies blocked

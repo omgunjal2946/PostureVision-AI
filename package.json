@@ -1,0 +1,15 @@
+{
+  "name": "posturevision",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Camera-based sitting posture monitor (MediaPipe + Three.js). No dependencies are needed to RUN the app; devDependencies are only for the optional test-suite.",
+  "scripts": {
+    "test": "node tests/run-tests.mjs",
+    "test:core": "node tests/run-core.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1",
+    "three": "^0.180.0"
+  }
+}

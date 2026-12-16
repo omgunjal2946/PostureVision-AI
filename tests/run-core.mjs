@@ -1,0 +1,10 @@
+import { run as intelligence } from './intelligence.mjs';
+import { summary } from './harness.mjs';
+import { run as unit } from './unit.mjs';
+import { run as staticChecks } from './static.mjs';
+import { run as history } from './history.mjs';
+await unit();
+await staticChecks();
+await history();
+await intelligence();
+summary();
