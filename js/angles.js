@@ -82,10 +82,8 @@ export function computeMeasurements(world, vis, frame, yawDeg) {
   // in profile. These factors encode that physical limit of a single camera.
   const depthFactor = 0.55 + 0.45 * sinY;
   const lateralFactor = cosY;
-  // Hips outside the picture are only guessed by the model. 0.45 keeps the torso FORWARD angle
-  // below the N/A cut-off when face-on (0.55 x 0.45 < 0.25) but usable in profile (1.0 x 0.45).
-  const hipFactor = vis.hipsOk ? 1 : 0.45;
-  const hipVis = vis.hipsOk ? Math.min(vis.lHip, vis.rHip) : 1;
+  // Desk cameras commonly crop the hips. Do not infer torso alignment from hidden landmarks.
+  const hipVis = Math.min(vis.lHip, vis.rHip);
 
   const all = {};
 
@@ -93,8 +91,11 @@ export function computeMeasurements(world, vis, frame, yawDeg) {
   const hMid = mid(world[LM.L_HIP], world[LM.R_HIP]);
   const t = sub(sMid, hMid);
   const tUp = dot(t, u);
-  if (tUp > 0.05) {
-    const torsoParts = [[shoulderVis, 'Shoulders poorly visible'], [hipVis, 'Hips poorly visible'], [hipFactor, 'Hips not in view']];
+  if (!vis.hipsOk) {
+    all.forward = unavailable('forward', 'Hips outside camera view — not measured');
+    all.side = unavailable('side', 'Hips outside camera view — not measured');
+  } else if (tUp > 0.05) {
+    const torsoParts = [[shoulderVis, 'Shoulders poorly visible'], [hipVis, 'Hips poorly visible']];
     all.forward = metric('forward', radToDeg(Math.atan2(dot(t, f), tUp)) * CONFIG.SIGN.forward,
       [...torsoParts, [depthFactor, 'Depth-estimated in front view']]);
     all.side = metric('side', radToDeg(Math.atan2(-dot(t, r), tUp)) * CONFIG.SIGN.side,

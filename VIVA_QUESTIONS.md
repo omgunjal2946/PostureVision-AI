@@ -16,7 +16,7 @@
 14. **What is hysteresis?** Different enter/exit thresholds reduce oscillation near a decision boundary.
 15. **What are the posture states?** Good, warning, incorrect, tracking lost, plus uncalibrated monitoring.
 16. **Why use a sustained alert?** Short movements are normal; waiting reduces nuisance alerts.
-17. **What is a digital twin here?** A stylized relative-angle visualization driven by estimated torso/head deviations, not a full anatomical reconstruction.
+17. **What is a digital twin here?** A generic upper-body avatar driven by reliable calibrated head/shoulder/torso changes; it does not reconstruct the person or infer unseen hips or legs.
 18. **Why a reference wireframe?** It visually compares the current relative-angle model with a neutral baseline.
 19. **How is session quality calculated?** 100 × (good time + half warning time) / classified time.
 20. **Why exclude tracking-lost duration?** No valid posture is observed during those intervals, so including it would bias the metric.

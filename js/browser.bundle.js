@@ -4,6 +4,7 @@
 const factories=Object.create(null), cache=Object.create(null);
 function requireModule(name){if(cache[name])return cache[name];const exports={};cache[name]=exports;factories[name](exports);return exports;}
 factories['advanced.js']=function(exports){
+const { paintUpperAvatar } = requireModule('upper-avatar.js');
 const { analyze, quality, DEVIATIONS, BehaviorTracker, ArmCounter } = requireModule('intelligence.js');
 const { fmtDuration } = requireModule('dashboard.js');
 const { makeBody } = requireModule('demo-body.js');
@@ -24,7 +25,7 @@ function initAdvanced(app, workspace, doc=document, win=window){
  function heat(el,hours){el.replaceChildren();for(let h=0;h<24;h++){const v=hours[h],n=node('div',String(h).padStart(2,'0'),'heat-cell');n.title=`${h}:00 · ${v==null?'No samples':pct(v)}`;if(v!=null){n.style.background=v>=80?'#087f75':v>=60?'#92701b':'#a73d49';n.style.color='white';}el.append(n);}}
  function drawTwin(svg,rows,side=false){const vals=Object.fromEntries((rows||[]).filter(r=>r.usable).map(r=>[r.key,r.delta]));const a=vals[side?'forward':'side'],b=vals[side?'neckForward':'neckSide'];const rad=x=>(x||0)*Math.PI/180,hip=[100,155],shoulder=[100+Math.sin(rad(a))*67,155-Math.cos(rad(a))*67],head=[shoulder[0]+Math.sin(rad(b))*36,shoulder[1]-Math.cos(rad(b))*36];const g=svg.querySelector('.twin-current');g.setAttribute('visibility',a==null&&b==null?'hidden':'visible');const line=g.querySelector('path');line.setAttribute('d',`M${hip.join(' ')} L${shoulder.join(' ')} L${head.join(' ')} M${shoulder[0]-22} ${shoulder[1]} L${shoulder[0]+22} ${shoulder[1]}`);const c=g.querySelector('circle');c.setAttribute('cx',head[0]);c.setAttribute('cy',head[1]-9);g.style.color=Math.max(Math.abs(a||0),Math.abs(b||0))>=15?'#fb7185':'#38bdf8';}
  function chart(el,samples){const pts=samples.filter(x=>Number.isFinite(x.max));if(!pts.length){el.setAttribute('points','');return;}const end=pts.at(-1).t;el.setAttribute('points',pts.map(p=>`${Math.max(0,300-(end-p.t)/60000*300).toFixed(1)},${(70-Math.min(45,p.max)/45*65).toFixed(1)}`).join(' '));}
- let days=7, lastSig='',predictionSpoken=false, side=false;
+ let days=7, lastSig='',predictionSpoken=false, avatarView='perspective';
  function records(){return workspace.records().filter(r=>days===0||r.endedAt>=Date.now()-days*86400000);}
  function refreshHistory(force=false){const rs=records(),sig=days+'|'+rs.map(r=>r.id).join(',');if(!force&&sig===lastSig)return;lastSig=sig;const a=analyze(rs);set('overview-score',pct(a.score));set('overview-sessions',rs.length);set('overview-response',seconds(a.avg));set('overview-corrections',pct(a.success));set('insight-headline',a.ranked.length?`${DEVIATIONS[a.ranked[0][0]]} is your most frequent recorded deviation.`:'Build your posture baseline');set('insight-detail',a.ranked.length?`Recorded for ${fmtDuration(a.ranked[0][1])} during incorrect-posture periods. Try changing position regularly.`:'Complete a calibrated monitoring session to unlock personalized insights.');set('predict-text',a.predictAt==null?`Insufficient evidence: ${a.firstCount}/3 sessions with a sustained alert. No preventive prediction yet.`:`Based on ${a.firstCount} sessions with alerts, first alerts typically occur at ${fmtDuration(a.median)} of monitoring. Preventive reminder at ${fmtDuration(a.predictAt)} (historical median minus 2 min).`);set('analytics-response',seconds(a.avg));set('analytics-success',pct(a.success));set('analytics-events',a.events.length);bars($('deviation-bars'),a.ranked);timeline($('history-events'),a.events);heat($('heatmap'),a.hours);set('filter-label',days?`Last ${days} days`:'All sessions');}
  for(const b of doc.querySelectorAll('[data-days]'))b.addEventListener('click',()=>{days=Number(b.dataset.days);for(const k of doc.querySelectorAll('[data-days]'))k.classList.toggle('chosen',k===b);refreshHistory(true);});
@@ -35,7 +36,8 @@ function initAdvanced(app, workspace, doc=document, win=window){
  for(const [key,label] of questions){const l=node('label',null,'check-row'),c=node('input');c.type='checkbox';c.dataset.check=key;l.append(c,node('span',label));$('assessment-checks').append(l);}
  try{const saved=JSON.parse(win.localStorage.getItem('pv.assessment')||'[]');for(const c of doc.querySelectorAll('[data-check]'))c.checked=saved.includes(c.dataset.check);}catch{}
  listen('assessment-save',()=>{const checked=[...doc.querySelectorAll('[data-check]:checked')].map(c=>c.dataset.check);try{win.localStorage.setItem('pv.assessment',JSON.stringify(checked));}catch{}set('assessment-score',`${checked.length}/${questions.length}`);const out=$('assessment-result');out.replaceChildren();for(const [key,,tip] of questions)if(!checked.includes(key))out.append(node('p',tip,'event-row'));if(checked.length===questions.length)out.append(node('p','All self-reported checklist items are complete. Continue to vary your posture.'));});
- listen('view-front',()=>{app.modelView('front');side=false;});listen('view-profile',()=>{app.modelView('side');side=true;});listen('view-perspective',()=>{app.modelView('perspective');side=false;});$('reference-toggle').addEventListener('change',e=>{app.modelReference(e.target.checked);$('fallback-twin').classList.toggle('hide-reference',!e.target.checked);});
+ listen('view-front',()=>{app.modelView('front');avatarView='front';});listen('view-profile',()=>{app.modelView('side');avatarView='side';});listen('view-perspective',()=>{app.modelView('perspective');avatarView='perspective';});$('reference-toggle').addEventListener('change',e=>{app.modelReference(e.target.checked);});
+ listen('reset-view',()=>{avatarView='perspective';});
  const arms=new ArmCounter();let exercise=false;listen('exercise-start',async()=>{if(exercise)return;arms.reset();set('exercise-reps','0');exercise=true;app.state.exerciseActive=true;app.behavior.interrupt();app.alerts.reset();set('exercise-feedback','Starting camera. Show both shoulders and wrists.');await app.startCamera();if(!app.state.running){exercise=false;app.state.exerciseActive=false;set('exercise-feedback','Camera unavailable. Check permissions from Live Monitor.');}});listen('exercise-stop',()=>{exercise=false;app.state.exerciseActive=false;app.stopCamera();$('exercise-preview').getContext('2d').clearRect(0,0,$('exercise-preview').width,$('exercise-preview').height);set('exercise-feedback',`Completed ${arms.reps} repetitions. Move at a comfortable pace.`);});
  // Simulator uses independent instances of the same measurement, filtering, classification, alert and statistics engines.
  const demo={timer:null,scenario:'good',t:0,stats:new SessionStats(),tracker:new BehaviorTracker(),classifier:new PostureClassifier(),filter:new MeasurementFilter(),alerts:new AlertManager({delaySec:2})};
@@ -48,9 +50,9 @@ function initAdvanced(app, workspace, doc=document, win=window){
  const sampleHistory=[{goodMs:900000,warningMs:200000,badMs:400000,firstAlertMs:840000,deviations:{neckForward:300000,side:100000}},{goodMs:1200000,warningMs:200000,badMs:400000,firstAlertMs:1020000,deviations:{neckForward:350000,side:50000}},{goodMs:1800000,warningMs:120000,badMs:180000,firstAlertMs:960000,deviations:{neckForward:160000,side:20000}},{goodMs:2000000,warningMs:100000,badMs:100000,firstAlertMs:1080000,deviations:{neckForward:80000,side:20000}}];
  let fixtureLoaded=false;listen('demo-history',()=>{fixtureLoaded=true;const a=analyze(sampleHistory);set('demo-history-summary',`SIMULATED: ${sampleHistory.length} example sessions · weighted quality ${pct(a.score)} · median first alert ${fmtDuration(a.median)} · preventive reminder at ${fmtDuration(a.predictAt)}. Illustrates the heuristic; not real user measurements.`);bars($('demo-history-bars'),a.ranked);});
  listen('demo-export',()=>download('SIMULATED-posturevision.json',JSON.stringify({simulated:true,stats:demo.stats.snapshot(),behavior:demo.tracker.snapshot(),exampleHistory:fixtureLoaded?sampleHistory:[]},null,2),'application/json'));
- function refresh(){const s=app.session.snapshot(),b=app.behavior.snapshot();set('live-score',pct(quality(s)));set('rolling-score',pct(b.rolling));set('live-response',seconds(analyze([{...s,...b}]).avg));set('live-streak',fmtDuration(b.bestStreak));chart($('live-plot'),app.behavior.samples);drawTwin($('fallback-twin'),app.state.latest?.rows,side);$('fallback-twin').hidden=$('model-load').classList.contains('hidden');timeline($('live-events'),b.events);refreshHistory();const a=analyze(records());if(!s.monitoringMs)predictionSpoken=false;if(a.predictAt!=null&&app.state.running&&s.monitoringMs>=a.predictAt&&!predictionSpoken){predictionSpoken=true;set('live-preventive','Preventive reminder: your historical first-alert time is approaching. Consider a movement break.');}else if(!predictionSpoken)set('live-preventive',a.predictAt==null?'Preventive reminders require three sessions with sustained alerts.':`Historical reminder scheduled at ${fmtDuration(a.predictAt)} of monitoring.`);$('live-preventive-top').hidden=!predictionSpoken;set('live-preventive-top',$('live-preventive').textContent);
+ function refresh(){const s=app.session.snapshot(),b=app.behavior.snapshot();set('live-score',pct(quality(s)));set('rolling-score',pct(b.rolling));set('live-response',seconds(analyze([{...s,...b}]).avg));set('live-streak',fmtDuration(b.bestStreak));chart($('live-plot'),app.behavior.samples);$('fallback-twin').hidden=$('model-load').classList.contains('hidden');if(!$('fallback-twin').hidden)paintUpperAvatar($('fallback-twin'),app.state.reference ? app.state.latest?.rows||[] : [],avatarView,$('reference-toggle').checked);timeline($('live-events'),b.events);refreshHistory();const a=analyze(records());if(!s.monitoringMs)predictionSpoken=false;if(a.predictAt!=null&&app.state.running&&s.monitoringMs>=a.predictAt&&!predictionSpoken){predictionSpoken=true;set('live-preventive','Preventive reminder: your historical first-alert time is approaching. Consider a movement break.');}else if(!predictionSpoken)set('live-preventive',a.predictAt==null?'Preventive reminders require three sessions with sustained alerts.':`Historical reminder scheduled at ${fmtDuration(a.predictAt)} of monitoring.`);$('live-preventive-top').hidden=!predictionSpoken;set('live-preventive-top',$('live-preventive').textContent);
  if(exercise){const canvas=$('exercise-preview'),video=$('camera-video');if(video.readyState>=2&&video.videoWidth){const ctx=canvas.getContext('2d');ctx.save();ctx.translate(canvas.width,0);ctx.scale(-1,1);ctx.drawImage(video,0,0,canvas.width,canvas.height);ctx.restore();}if(!app.state.running&&!app.state.starting){exercise=false;app.state.exerciseActive=false;set('exercise-feedback','Camera stopped.');}else if(app.state.latestLandmarks&&performance.now()-app.state.latestFrameAt<1000){set('exercise-feedback',arms.update(app.state.latestLandmarks,performance.now()));set('exercise-reps',arms.reps);}else set('exercise-feedback','Waiting for visible shoulders and wrists.');}
- set('diag-camera',app.state.running?'Connected':'Off');set('diag-model',$('model-load').classList.contains('hidden')?'3D ready':'3D not ready / projection available');set('diag-tracking',app.state.latest?`${Math.round(app.state.latest.confidence*100)}% landmark visibility`:'Not tracking');set('diag-baseline',app.state.reference?new Date(app.state.reference.savedAt).toLocaleString():'Not calibrated');set('diag-storage',`${workspace.records().length} stored sessions · browser local storage`);set('diag-resolution',`${$('camera-video').videoWidth||0} × ${$('camera-video').videoHeight||0}`);}
+ set('diag-camera',app.state.running?'Connected':'Off');set('diag-model',$('model-load').classList.contains('hidden')?'3D ready':'Local upper-body illustration');set('diag-tracking',app.state.latest?`${Math.round(app.state.latest.confidence*100)}% landmark visibility`:'Not tracking');set('diag-baseline',app.state.reference?new Date(app.state.reference.savedAt).toLocaleString():'Not calibrated');set('diag-storage',`${workspace.records().length} stored sessions · browser local storage`);set('diag-resolution',`${$('camera-video').videoWidth||0} × ${$('camera-video').videoHeight||0}`);}
  // Keep the simulator and exercise from silently running after navigation.
  doc.addEventListener('click',e=>{const dest=e.target.closest('[data-view],[data-go]');if(!dest)return;const v=dest.dataset.view||dest.dataset.go;if(v!=='demo'&&demo.timer){win.clearInterval(demo.timer);demo.timer=null;set('demo-start','Resume simulation');}if(v!=='exercise'&&exercise)$('exercise-stop').click();});
  refresh();win.setInterval(refresh,300);
@@ -193,10 +195,8 @@ function computeMeasurements(world, vis, frame, yawDeg) {
   // in profile. These factors encode that physical limit of a single camera.
   const depthFactor = 0.55 + 0.45 * sinY;
   const lateralFactor = cosY;
-  // Hips outside the picture are only guessed by the model. 0.45 keeps the torso FORWARD angle
-  // below the N/A cut-off when face-on (0.55 x 0.45 < 0.25) but usable in profile (1.0 x 0.45).
-  const hipFactor = vis.hipsOk ? 1 : 0.45;
-  const hipVis = vis.hipsOk ? Math.min(vis.lHip, vis.rHip) : 1;
+  // Desk cameras commonly crop the hips. Do not infer torso alignment from hidden landmarks.
+  const hipVis = Math.min(vis.lHip, vis.rHip);
 
   const all = {};
 
@@ -204,8 +204,11 @@ function computeMeasurements(world, vis, frame, yawDeg) {
   const hMid = mid(world[LM.L_HIP], world[LM.R_HIP]);
   const t = sub(sMid, hMid);
   const tUp = dot(t, u);
-  if (tUp > 0.05) {
-    const torsoParts = [[shoulderVis, 'Shoulders poorly visible'], [hipVis, 'Hips poorly visible'], [hipFactor, 'Hips not in view']];
+  if (!vis.hipsOk) {
+    all.forward = unavailable('forward', 'Hips outside camera view — not measured');
+    all.side = unavailable('side', 'Hips outside camera view — not measured');
+  } else if (tUp > 0.05) {
+    const torsoParts = [[shoulderVis, 'Shoulders poorly visible'], [hipVis, 'Hips poorly visible']];
     all.forward = metric('forward', radToDeg(Math.atan2(dot(t, f), tUp)) * CONFIG.SIGN.forward,
       [...torsoParts, [depthFactor, 'Depth-estimated in front view']]);
     all.side = metric('side', radToDeg(Math.atan2(-dot(t, r), tUp)) * CONFIG.SIGN.side,
@@ -354,7 +357,7 @@ function createApp(deps = {}) {
       classifier.reset(); alerts.reset();
       dashboard.setCalibrationProgress(1); dashboard.setCalibrateBusy(!S.running);
       dashboard.renderReference(S.reference);
-      dashboard.setCalibrationNote('Reference saved. Your posture is now compared with this baseline. Keep the camera in the same position.');
+      dashboard.setCalibrationNote('Reference saved. Keep the camera in the same position and continue working.');
       setTimeout(() => dashboard.setCalibrationProgress(0), 800);
     } else if (res.state === 'failed') {
       dashboard.setCalibrationProgress(0); dashboard.setCalibrateBusy(!S.running);
@@ -423,13 +426,13 @@ function createApp(deps = {}) {
     if (calibrator.active) handleCalibration(calibrator.push(filtered, o.yaw, t));
 
     // 3D model: measured angles (relative to the reference); N/A joints stay neutral.
-    model?.setPosture(Object.fromEntries(rows.map((r) => [r.key, r.hasValue ? r.delta : null])));
+    model?.setPosture(Object.fromEntries(rows.map((r) => [r.key, calibrated && r.usable ? r.delta : null])));
 
     // Classification (only once a reference exists)
     let kind, result2 = null;
     if (!calibrated) { kind = 'UNCALIBRATED'; classifier.reset(); }
     else {
-      result2 = classifier.update(rows.filter((r) => r.usable).map((r) => ({ key: r.key, delta: r.delta })), S.threshold);
+      result2 = classifier.update(rows.filter((r) => r.usable).map((r) => ({ key: r.key, id: r.id, delta: r.delta })), S.threshold);
       kind = result2.status;
       if (kind === STATUS.LOST) { // valid tracking but nothing reliable for this view
         dashboard.renderReadings(rows, { calibrated, threshold: S.threshold });
@@ -453,27 +456,32 @@ function createApp(deps = {}) {
       dashboard.renderAlert(a, alerts.delaySec);
       dashboard.showCameraWarning(a.state === 'ALERT');
       dashboard.renderSession(session.snapshot());
-      renderStatus(kind, result2, a, calibrated, m);
+      renderStatus(kind, result2, a, calibrated, m, rows);
     }
   }
 
-  function renderStatus(kind, r, a, calibrated, m) {
+  function renderStatus(kind, r, a, calibrated, m, rows) {
     if (!calibrated) {
-      dashboard.setStatus('CALIBRATE', { description: 'Sit comfortably upright, then press “Save Reference Posture”. Posture checks and alerts start after that.' });
+      dashboard.setStatus('CALIBRATE', {
+        description: 'Your head and shoulders are visible. Save a comfortable sitting reference first.',
+        suggestion: 'Sit naturally upright, relax your shoulders, look ahead, then choose Save reference posture beside the camera.'
+      });
       return;
     }
-    const top = r.issues[0];
-    const limited = !m.hipsVisible ? ' (hips not in view: some torso angles are limited)' : '';
+    const goodScope = m.hipsVisible ? 'The reliable visible measurements' : 'The available head and shoulder measurements';
+    const limited = rows.some(row => !row.usable) ? ' Other angles are not reliably measurable from this view.' : '';
     if (kind === STATUS.GOOD) {
-      dashboard.setStatus(kind, { description: `Excellent! Your posture is within the selected range.${limited}` });
-    } else if (kind === STATUS.WARNING) {
-      dashboard.setStatus(kind, { description: `${top ? top.text : 'Your posture is drifting from your reference.'} Please adjust your sitting position.`, suggestion: top?.text[1] ?? '' });
-    } else {
-      const names = r.issues.slice(0, 2).map((i) => i.text[0]).join(' ');
-      const tail = a.state === 'ALERT' ? `Incorrect posture has lasted ${(a.elapsedMs / 1000).toFixed(0)} s.`
-        : `Alert in ${(a.remainingMs / 1000).toFixed(1)} s if it continues.`;
-      dashboard.setStatus(kind, { description: `${names} ${tail}`, suggestion: top?.text[1] ?? 'Please adjust your sitting position.', pulsing: a.state === 'ALERT' });
+      dashboard.setStatus(kind, { description: `${goodScope} are within your reference range.${limited}`, suggestion: 'Keep working comfortably. Change positions regularly.' });
+      return;
     }
+    const issues = r.issues.slice(0, 3);
+    const names = issues.map(i => i.text[0]).join(' ') || 'Your visible posture is outside your reference range.';
+    const corrections = issues.map(i => i.text[1]).join(' ') || 'Return gently toward your saved reference.';
+    const tail = kind === STATUS.INCORRECT
+      ? (a.state === 'ALERT' ? `Alert active for sustained deviation.` : `Alert in ${(a.remainingMs / 1000).toFixed(1)} s if it continues.`)
+      : '';
+    dashboard.setStatus(kind, { description: `${names} ${tail}`.trim(),
+      suggestion: corrections, pulsing: a.state === 'ALERT' });
   }
 
   // ------------------------------------------------------------------ camera lifecycle
@@ -506,13 +514,13 @@ function createApp(deps = {}) {
       await camera.start();
       if(generation!==S.startGeneration){camera.stop();return;}
       S.running = true;
-      dashboard.setCameraRunning(true);
+      dashboard.setCameraRunning(true); dashboard.setCalibrateBusy(true);
       dashboard.setConnection('Webcam connected', '#62e4c5');
       dashboard.setStatus('IDLE', { title: 'LOADING AI MODEL', description: 'Camera is on. Loading the pose model (first time may take a few seconds)…' });
       dashboard.setOverlayLabel('LOADING AI MODEL…');
       await detector.init((txt) => { dashboard.setHelp(txt); dashboard.setOverlayLabel(txt.toUpperCase()); });
       if (!S.running || generation!==S.startGeneration) return; // user pressed Stop while the model was loading
-      resetTemporal(); session.pause(); S.lastVideoTime = -1; S.lastDetectT = 0; S.detectErrors = 0;
+      dashboard.setCalibrateBusy(false); resetTemporal(); session.pause(); S.lastVideoTime = -1; S.lastDetectT = 0; S.detectErrors = 0;
       dashboard.setHelp('AI is tracking your posture. Keep your head and shoulders visible.');
       dashboard.setStatus('IDLE', { title: 'DETECTING POSTURE', description: 'Looking for your body…' });
       loop();
@@ -532,6 +540,7 @@ function createApp(deps = {}) {
     dashboard.setCameraRunning(false);
     dashboard.renderNoReadings('Tracking required'); dashboard.renderRawPreviewEmpty();
     dashboard.renderAlert({ state: 'IDLE' }, alerts.delaySec); dashboard.renderSession(session.snapshot());
+    dashboard.setCalibrationNote(S.reference ? 'Reference saved. Start the camera to continue.' : 'Start the camera to save a reference.');
     dashboard.setConnection(isError ? 'Camera unavailable' : 'Camera stopped', '#ffbd73');
     dashboard.setHelp(message || 'Camera stopped. Press Start Camera to resume monitoring.');
     dashboard.setStatus('IDLE', { title: isError ? 'CAMERA PROBLEM' : 'CAMERA STOPPED', description: message || 'Start the camera to resume posture monitoring.' });
@@ -549,6 +558,7 @@ function createApp(deps = {}) {
     const res = await audio.testBeep();
     dashboard.setAudioStatus(res.ok ? 'ok' : 'bad', res.ok ? 'Audio: beep played ✓ (if you heard nothing, check volume)' : `Audio problem: ${res.error?.message || res.state}`);
   });
+  on('live-calibrate', 'click', () => dashboard.el['calibrate'].click());
   on('calibrate', 'click', () => {
     if (!S.running || !detector.ready) { dashboard.setCalibrationNote('Start the camera first.'); return; }
     audio.unlock();
@@ -583,7 +593,7 @@ function createApp(deps = {}) {
     } catch (e) {
       console.error('3D model unavailable:', e); model = null;
       dashboard.el['model-load'].classList.remove('hidden');
-      dashboard.el['model-load'].textContent = '3D unavailable · showing local angle projection. Check internet/WebGL to restore 3D.';
+      dashboard.el['model-load'].textContent = 'Local avatar · 3D unavailable';
     }
   }
 
@@ -733,7 +743,7 @@ class Calibrator {
     this.frames += 1; this.yaws.push(yawDeg);
     for (const id of METRIC_IDS) {
       const m = all[id];
-      if (m && m.value !== null && m.conf >= CONFIG.CONF.show) this.samples[id].push(m.raw ?? m.value);
+      if (m && m.value !== null && m.conf >= CONFIG.CONF.use) this.samples[id].push(m.raw ?? m.value);
     }
     if (this.frames >= this.cfg.frames) return this._finish();
     return this.tick(nowMs);
@@ -853,10 +863,11 @@ const { CONFIG } = requireModule('config.js');
 const STATUS = { GOOD: 'GOOD', WARNING: 'WARNING', INCORRECT: 'INCORRECT', LOST: 'TRACKING_LOST' };
 
 const TEXT = {
-  forward: { pos: ['You are leaning forward.', 'Sit back and lift your chest.'], neg: ['You are leaning backward.', 'Sit up and bring your back forward a little.'] },
+  sideShoulder: { pos: ['Your shoulders are uneven relative to your reference.', 'Relax both shoulders and bring them back to a comfortable, level position.'], neg: ['Your shoulders are uneven relative to your reference.', 'Relax both shoulders and bring them back to a comfortable, level position.'] },
+  forward: { pos: ['You are leaning forward.', 'Move your torso back toward your saved comfortable upright position.'], neg: ['You are leaning backward.', 'Sit up and bring your back forward a little.'] },
   side: { pos: ['Your upper body is leaning to your right.', 'Re-centre your weight over both hips.'], neg: ['Your upper body is leaning to your left.', 'Re-centre your weight over both hips.'] },
-  neckForward: { pos: ['Your neck is bending forward.', 'Draw your chin back and align your ears over your shoulders.'], neg: ['Your head is tilted back.', 'Lower your chin slightly.'] },
-  neckSide: { pos: ['Your head is tilting to your right.', 'Level your head.'], neg: ['Your head is tilting to your left.', 'Level your head.'] },
+  neckForward: { pos: ['Your head has moved forward.', 'Gently bring your head back toward your shoulders and look straight ahead.'], neg: ['Your head is tilted back.', 'Lower your chin slightly.'] },
+  neckSide: { pos: ['Your head is tilting to your right.', 'Bring your head gently back to level, without twisting your neck.'], neg: ['Your head is tilting to your left.', 'Bring your head gently back to level, without twisting your neck.'] },
 };
 
 class PostureClassifier {
@@ -879,7 +890,7 @@ class PostureClassifier {
     const issues = items
       .filter((i) => Math.abs(i.delta) >= thresholdDeg * c.warningFraction)
       .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
-      .map((i) => ({ key: i.key, delta: i.delta, text: TEXT[i.key][i.delta >= 0 ? 'pos' : 'neg'] }));
+      .map((i) => ({ key: i.key, delta: i.delta, text: TEXT[i.id === 'sideShoulder' ? 'sideShoulder' : i.key][i.delta >= 0 ? 'pos' : 'neg'] }));
     return { status, maxDelta, issues };
   }
 }
@@ -932,7 +943,7 @@ const CONFIG = {
   TRACKING: { lostGraceMs: 600, maxFrameGapMs: 1500 },
 
   // ---- Calibration -----------------------------------------------------------
-  CALIB: { frames: 30, maxDurationMs: 8000, maxStdDeg: 4, storageKey: 'postureVision.reference.v2' },
+  CALIB: { frames: 30, maxDurationMs: 8000, maxStdDeg: 4, storageKey: 'postureVision.reference.v3.1' },
 
   // ---- Misc ------------------------------------------------------------------
   HEAD_HALF_WIDTH_M: 0.075, // used only when a single ear is visible (profile)
@@ -962,7 +973,7 @@ const ELEMENT_IDS = [
   'camera-video', 'pose-canvas', 'camera-placeholder', 'pose-detection-label', 'camera-warning', 'view-mode',
   'orientation-label', 'yaw-value', 'tracking-confidence', 'start-camera', 'stop-camera', 'camera-help',
   'calibration-forward', 'calibration-side', 'calibration-neck-forward', 'calibration-neck-side',
-  'calibration-progress', 'calibrate', 'clear-reference', 'calibration-state', 'calibration-note',
+  'calibration-progress', 'calibrate', 'live-calibrate', 'live-reference-state', 'live-calibration-progress', 'side-reading-label', 'clear-reference', 'calibration-state', 'calibration-note',
   'alert-delay', 'alert-delay-value', 'alert-state', 'alert-progress', 'test-beep', 'audio-status',
   'session-duration', 'session-good', 'session-bad', 'session-lost', 'session-alerts', 'session-percent', 'session-bar', 'reset-session',
 ];
@@ -992,7 +1003,7 @@ class Dashboard {
   setOverlayLabel(text) { this.el['pose-detection-label'].textContent = text; }
   setCameraRunning(running) {
     this.el['start-camera'].disabled = running; this.el['stop-camera'].disabled = !running;
-    this.el['calibrate'].disabled = !running;
+    this.setCalibrateBusy(!running);
     this.el['camera-placeholder'].classList.toggle('hidden', running);
     if (!running) {
       this.el['pose-detection-label'].textContent = 'WAITING FOR CAMERA';
@@ -1004,7 +1015,7 @@ class Dashboard {
   setOrientation(o) {
     if (!o) {
       this.el['orientation-label'].textContent = '—'; this.el['yaw-value'].textContent = '—';
-      this.el['model-orientation'].textContent = 'Current orientation · waiting for camera'; return;
+      this.el['model-orientation'].textContent = 'Reference preview · waiting for camera'; return;
     }
     this.el['orientation-label'].textContent = o.label;
     this.el['yaw-value'].textContent = `${Math.round(o.yaw)}°`;
@@ -1022,6 +1033,7 @@ class Dashboard {
   renderReadings(rows, { calibrated, threshold }) {
     for (const r of rows) {
       const frag = FRAG[r.key];
+      if(r.key === 'side') this.el['side-reading-label'].textContent = r.id === 'sideShoulder' ? 'Shoulder tilt' : 'Torso side tilt';
       const card = this.el[`card-${frag}`], big = this.el[`current-${frag}`], small = this.el[`${frag}-delta`];
       const bar = this.el[`${frag}-bar`], note = this.el[`${frag}-note`], mini = this.el[`model-${frag}`];
       card.classList.remove('is-na', 'is-low', 'is-over');
@@ -1087,12 +1099,13 @@ class Dashboard {
     this.el['reference-neck-forward'].textContent = f(v.neckForward);
     this.el['reference-neck-side'].textContent = f(v.neckSide);
     this.el['reference-state'].textContent = ref ? 'Personal baseline saved' : "Not saved yet — readings are compared with the camera's vertical";
+    this.el['live-reference-state'].textContent = ref ? 'Reference saved' : 'No reference saved';
     this.el['calibration-state'].textContent = ref
       ? `Reference: saved ${new Date(ref.savedAt).toLocaleTimeString()} (viewing angle ${Math.round(ref.yawDeg)}°)` : 'Reference: not saved';
   }
-  setCalibrationProgress(p) { this.el['calibration-progress'].style.width = `${Math.round(p * 100)}%`; }
-  setCalibrationNote(text) { this.el['calibration-note'].textContent = text; }
-  setCalibrateBusy(busy) { this.el['calibrate'].disabled = busy; }
+  setCalibrationProgress(p) { this.el['calibration-progress'].style.width = `${Math.round(p * 100)}%`; this.el['live-calibration-progress'].style.width = `${Math.round(p * 100)}%`; }
+  setCalibrationNote(text) { this.el['calibration-note'].textContent = text; this.el['live-reference-state'].textContent = text; }
+  setCalibrateBusy(busy) { this.el['calibrate'].disabled = busy; this.el['live-calibrate'].disabled = busy; }
 
   // ---------------- alerts / audio ----------------
   setAlertDelayLabel(sec) { this.el['alert-delay-value'].textContent = String(sec); }
@@ -1458,10 +1471,12 @@ class SkeletonOverlay {
     ctx.lineWidth = Math.max(2, w / 300); ctx.strokeStyle = color; ctx.fillStyle = '#f3fffb';
     const ok = (i) => effectiveVisibility(lm[i]) > 0.35;
     for (const [a, b] of SKELETON) {
+      // Monitor the visible head and shoulders; do not draw lower-body guesses.
+      if (a >= 23 || b >= 23) continue;
       if (!ok(a) || !ok(b)) continue;
       ctx.beginPath(); ctx.moveTo(lm[a].x * w, lm[a].y * h); ctx.lineTo(lm[b].x * w, lm[b].y * h); ctx.stroke();
     }
-    for (const i of [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
+    for (const i of [0, 7, 8, 11, 12, 13, 14, 15, 16]) {
       if (!ok(i)) continue;
       ctx.beginPath(); ctx.arc(lm[i].x * w, lm[i].y * h, Math.max(3, w / 190), 0, Math.PI * 2); ctx.fill();
     }
@@ -1575,6 +1590,84 @@ class SessionStats {
 
 Object.assign(exports, {SessionStats});
 };
+factories['upper-avatar.js']=function(exports){
+/**
+ * Local upper-body illustration, used until WebGL/Three is ready or when offline.
+ * Only available calibrated angles animate this generic avatar. It is not a scan,
+ * reconstruction, or measurement of the person's appearance.
+ */
+function paintUpperAvatar(canvas, rows = [], view = 'perspective', reference = true) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = canvas.width, h = canvas.height;
+  const values = Object.fromEntries(rows.filter(r => r.usable && Number.isFinite(r.delta)).map(r => [r.key, r.delta]));
+  const profile = view === 'side', threeQuarter = view === 'perspective';
+  const rad = x => Math.max(-45, Math.min(45, x || 0)) * Math.PI / 180;
+  const shoulder = profile ? values.forward : threeQuarter ? (values.side || 0)*.86 + (values.forward || 0)*.50 : values.side;
+  const head = profile ? values.neckForward : threeQuarter ? (values.neckSide || 0)*.86 + (values.neckForward || 0)*.50 : values.neckSide;
+  const tilt = rad(shoulder);
+  const headTilt = rad(head);
+  const turn = threeQuarter ? .35 : profile ? .98 : 0;
+  ctx.clearRect(0,0,w,h);
+  const background = ctx.createLinearGradient(0,0,0,h);
+  background.addColorStop(0,'#f9fbfd'); background.addColorStop(1,'#e4ebf2');
+  ctx.fillStyle=background;ctx.fillRect(0,0,w,h);
+  // Subtle neutral studio background.
+  ctx.fillStyle='#dce5ed';ctx.beginPath();ctx.ellipse(w/2,h*.93,w*.25,h*.04,0,0,Math.PI*2);ctx.fill();
+  ctx.save();ctx.translate(w/2,h*.89);
+  const scale=Math.min(w/480,h/360);ctx.scale(scale,scale);
+  function shape(d, fill, stroke, width=1){const p=new Path2D(d);if(fill){ctx.fillStyle=fill;ctx.fill(p);}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke(p);}}
+  function gradient(x0,y0,x1,y1,stops){const g=ctx.createLinearGradient(x0,y0,x1,y1);for(const [at,c] of stops)g.addColorStop(at,c);return g;}
+  const skin=gradient(-45,-180,45,-110,[[0,'#956952'],[.42,'#c99171'],[.76,'#e7b698'],[1,'#a9755c']]);
+  const face=gradient(-55,-275,60,-145,[[0,'#a56c52'],[.4,'#e4b08d'],[.67,'#f0c6a7'],[1,'#b98265']]);
+  const hair=gradient(-50,-280,50,-208,[[0,'#17202a'],[.45,'#34404b'],[1,'#161b22']]);
+  const shirt=gradient(-125,-100,120,22,[[0,'#445d72'],[.4,'#6c859a'],[.73,'#4d6a81'],[1,'#314859']]);
+  // Reference is a centerline showing a neutral illustration, not a clinical ideal.
+  if(reference){
+    ctx.setLineDash([5,5]);ctx.strokeStyle='#91b6ac';ctx.lineWidth=1.7;
+    ctx.beginPath();ctx.moveTo(0,8);ctx.lineTo(0,-267);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-113,-115);ctx.lineTo(113,-115);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#5c8179';ctx.font='11px system-ui';ctx.fillText('Reference',8,-260);
+  }
+  ctx.rotate(tilt);
+  const bodyWidth=profile?.58:threeQuarter?.88:1;
+  ctx.save();ctx.scale(bodyWidth,1);
+  shape('M -126 0 C -122 -52 -127 -82 -98 -105 C -78 -120 -40 -121 -24 -142 L 25 -142 C 44 -121 86 -118 106 -99 C 126 -78 123 -43 126 0 Q 0 20 -126 0 Z',shirt,'#41576a');
+  shape('M -101 -102 C -88 -63 -86 -26 -88 1 M 101 -100 C 88 -62 87 -30 89 1 M -65 -105 Q -39 -92 -32 -81 M 64 -105 Q 39 -92 32 -81',null,'#344e642e',2);
+  // Neck and collar sit physically inside the shirt opening.
+  shape('M -27 -145 L -27 -111 Q 0 -83 27 -111 L 27 -145 Z',skin,'#a7745d');
+  shape('M -35 -122 Q 0 -92 35 -122 L 30 -108 Q 0 -76 -30 -108 Z','#354d60');
+  ctx.restore();
+
+  // Articulate the head around the shoulder/neck root; no lower body is depicted.
+  ctx.translate(0,-134);ctx.rotate(headTilt-tilt);
+  ctx.translate(turn*10,0);
+  if(profile){
+    shape('M -39 -28 C -48 -66 -53 -112 -27 -137 C -8 -156 32 -147 45 -126 C 56 -112 54 -92 60 -80 L 68 -69 L 55 -63 L 57 -54 L 53 -51 L 54 -45 Q 52 -30 25 -30 L 17 -12 Q -14 -9 -28 -24 Z',face,'#a47761');
+    shape('M -43 -69 C -62 -103 -50 -143 -15 -152 C 28 -164 52 -138 47 -111 Q 34 -127 19 -122 Q 2 -113 -21 -116 Q -26 -94 -31 -75 Z',hair);
+    shape('M -12 -76 C -27 -89 -40 -68 -27 -50 C -20 -45 -14 -53 -12 -61',skin,'#a77963');
+    shape('M 35 -90 Q 45 -93 49 -88',null,'#41372f',2);
+    shape('M 36 -82 Q 42 -85 47 -82',null,'#665344',1.8);
+    shape('M 47 -52 Q 52 -53 57 -52',null,'#996453',1.4);
+  }else{
+    // Front and three-quarter views use a natural jawline, subtle facial cues and hair.
+    ctx.scale(threeQuarter?.86:1,1);
+    shape('M -47 -99 C -63 -112 -68 -85 -53 -65 L -44 -62 Z',skin,'#aa765e');
+    if(!threeQuarter)shape('M 47 -99 C 63 -112 68 -85 53 -65 L 44 -62 Z',skin,'#aa765e');
+    shape('M -49 -106 C -49 -145 -22 -159 0 -158 C 32 -159 51 -141 52 -106 L 46 -66 C 41 -47 26 -30 0 -27 C -20 -31 -37 -47 -43 -65 Z',face,'#a47761');
+    shape('M -49 -92 C -65 -124 -53 -151 -31 -161 C -3 -177 42 -161 53 -132 L 52 -95 L 44 -116 C 33 -129 33 -135 31 -139 C 6 -121 -9 -132 -29 -139 Q -45 -126 -44 -100 Z',hair);
+    shape('M -37 -105 Q -24 -112 -10 -105 M 11 -105 Q 24 -111 37 -104',null,'#544238',2.4);
+    shape('M -34 -96 Q -23 -101 -13 -95 Q -24 -92 -34 -96 M 13 -95 Q 25 -101 35 -95 Q 24 -91 13 -95','#f6e9dc','#755d50',.8);
+    for(const x of [-23,24]){ctx.fillStyle='#5b594c';ctx.beginPath();ctx.ellipse(x,-96,3.8,2.9,0,0,Math.PI*2);ctx.fill();}
+    shape('M 0 -100 Q -7 -82 -5 -78 Q 0 -74 7 -78',null,'#ae7b62',1.2);
+    shape('M -14 -59 Q 0 -55 14 -59 M -7 -53 Q 0 -51 7 -53',null,'#986450',1.4);
+    shape('M -42 -66 Q -32 -49 -19 -40 M 24 -39 Q 39 -49 45 -65',null,'#be8a71',1);
+  }
+  ctx.restore();
+}
+
+Object.assign(exports, {paintUpperAvatar});
+};
 factories['workspace.js']=function(exports){
 const { quality } = requireModule('intelligence.js');
 const { fmtDuration } = requireModule('dashboard.js');
@@ -1584,7 +1677,7 @@ function initWorkspace(app, doc = document, win = window) {
   const $ = id => doc.getElementById(id);
   const listen = (id, event, fn) => $(id).addEventListener(event, fn);
   const set = (id, value) => { $(id).textContent = value; };
-  const labels = {live:'Live monitor',history:'Analytics',coach:'Posture coach',settings:'Settings',overview:'Overview',assessment:'Ergonomics',exercise:'Exercise studio',demo:'Examiner demo',technical:'System diagnostics'};
+  const labels = {live:'Monitor',history:'Session history',coach:'Posture tips',settings:'Settings',overview:'Project overview',assessment:'Desk setup checklist',exercise:'Movement counter',demo:'Practice demo',technical:'Diagnostics'};
   let view = 'live';
   function navigate(next, updateHash = true) {
     if (!Object.hasOwn(labels, next)) next = 'live';
@@ -1592,6 +1685,7 @@ function initWorkspace(app, doc = document, win = window) {
     for (const key of Object.keys(labels)) $(`view-${key}`).hidden = key !== next;
     for (const b of doc.querySelectorAll('[data-view]')) { const active = b.dataset.view===next; b.classList.toggle('active',active); b.setAttribute('aria-current',active?'page':'false'); }
     set('page-title',labels[next]);
+    $('extra-tools').open = !['live','history','settings'].includes(next);
     if (updateHash && win.location.hash !== `#${next}`) { try { win.history.replaceState(null,'',`#${next}`); } catch { /* navigation works even with restricted history */ } }
     win.scrollTo(0,0);
     if (next==='history') renderHistory();
@@ -1632,13 +1726,12 @@ function initWorkspace(app, doc = document, win = window) {
   listen('download-csv','click',()=>{const url=URL.createObjectURL(new Blob([toCsv(records)],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='posturevision-sessions.csv';doc.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   listen('print-report','click',()=>win.print());
   for(const b of doc.querySelectorAll('[data-view], [data-go]')) b.addEventListener('click',()=>navigate(b.dataset.view||b.dataset.go));
-  listen('hero-start','click',()=>{navigate('live'); $('start-camera').click();});
   doc.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();navigate('live');});
   win.addEventListener('hashchange',()=>navigate(win.location.hash.slice(1),false));
   function getPref(k){try{return storage.getItem(`postureVision.pref.${k}`);}catch{return null;}}
   function putPref(k,v){try{storage.setItem(`postureVision.pref.${k}`,v);}catch{}}
-  function applyTheme(dark){doc.documentElement.classList.toggle('dark',dark);set('theme-switch',dark?'Light mode':'Dark mode');}
-  applyTheme(getPref('dark')!=='0');listen('theme-switch','click',()=>{const dark=!doc.documentElement.classList.contains('dark');applyTheme(dark);putPref('dark',dark?'1':'0');});
+  // The workspace intentionally uses a white theme, even for existing dark-theme users.
+  doc.documentElement.classList.remove('dark');
   for(const id of ['threshold','alert-delay']){const pref=getPref(id);if(pref!==null && Number.isFinite(Number(pref))){$(id).value=pref;$(id).dispatchEvent(new Event('input'));}listen(id,'input',()=>putPref(id,$(id).value));}
   const speech=win.speechSynthesis;
   $('voice-toggle').checked=getPref('voice')==='1';if(!speech){$('voice-toggle').checked=false;$('voice-toggle').disabled=true;}
@@ -1653,13 +1746,13 @@ function initWorkspace(app, doc = document, win = window) {
   listen('break-start','click',()=>{if(deadline){remaining=Math.max(0,deadline-Date.now());deadline=0;set('break-start','Resume timer');set('break-message','Timer paused.');}else{if(remaining<=0)remaining=timerDuration();deadline=Date.now()+remaining;set('break-start','Pause timer');set('break-message','Reminder running. Keep this page open.');}renderTimer();});
   listen('break-reset','click',()=>{deadline=0;remaining=timerDuration();set('break-start','Start timer');set('break-message','Timer reset.');renderTimer();});
   function refresh(){
-    const s=app.session.snapshot();$('save-session').disabled=s.monitoringMs<=0; $('quick-stop').hidden=!app.state.running; $('hero-start').hidden=app.state.running; $('hero-start').disabled=app.state.starting;
+    const s=app.session.snapshot();$('save-session').disabled=s.goodMs+s.warningMs+s.badMs<=0; $('quick-stop').hidden=!app.state.running; $('live-calibrate').disabled=$('calibrate').disabled;
     const title=$('status-title').textContent,detail=$('status-suggestion').textContent||$('status-description').textContent;
     set('coach-title',title);set('coach-detail',detail);
     if(s.alerts>lastAlerts)speak($('status-suggestion').textContent||'Check your sitting posture.');lastAlerts=s.alerts;
     if(deadline){remaining=Math.max(0,deadline-Date.now());renderTimer();if(!remaining){deadline=0;set('break-start','Start timer');breakDue=true;$('break-complete').disabled=false;set('break-message','Time for a movement break. Stand or change position if comfortable.');speak('Time for a movement break.');app.audio.testBeep().catch(()=>{});}}
   }
-  renderHistory();navigate(win.location.hash.slice(1)||'overview',false);refresh();win.setInterval(refresh,500);
+  renderHistory();navigate(win.location.hash.slice(1)||'live',false);refresh();win.setInterval(refresh,500);
   return {navigate,records:()=>records,refresh:renderHistory};
 }
 
@@ -1667,9 +1760,9 @@ Object.assign(exports, {initWorkspace});
 };
 function createModel(THREE){
 /**
- * model3d.js - Three.js full-body model driven ONLY by camera measurements.
+ * model3d.js - Three.js upper-body avatar driven ONLY by camera measurements.
  *
- * Model axes: the figure FACES +Z (towards the default camera side), up = +Y, the person's RIGHT = -X.
+ * Model axes: the avatar FACES +Z (towards the default camera side), up = +Y, the person's RIGHT = -X.
  *   forward tilt  -> rotation.x = +angle   (top of torso moves towards +Z = forward)
  *   side tilt     -> rotation.z = +angle   (top moves towards -X = the person's right)
  * The neck pivot is a child of the torso, so it is given (neck angle - torso angle).
@@ -1678,11 +1771,11 @@ function createModel(THREE){
 
 
 let scene, camera, renderer, stage, bodyGroup, neckGroup, torsoGroup;
-let shoulderBlades = [];
+
 let referenceGhost;
 let dragState = null;
-let viewYaw = 0.75, viewPitch = -0.03;
-const DEFAULT_YAW = 0.75, DEFAULT_PITCH = -0.03;
+let viewYaw = 0.42, viewPitch = 0.01;
+const DEFAULT_YAW = 0.42, DEFAULT_PITCH = 0.01;
 const target = { forward: 0, side: 0, neckForward: 0, neckSide: 0 };
 const current = { forward: 0, side: 0, neckForward: 0, neckSide: 0 };
 let lastFrame = 0;
@@ -1690,8 +1783,7 @@ let lastFrame = 0;
 function makeTorsoGeometry() {
   // Ring profile: y, half-width, half-depth. Stylised teaching model, not anatomy.
   const rings = [
-    [-1.35, 0.34, 0.20], [-1.12, 0.40, 0.22], [-0.82, 0.37, 0.20], [-0.52, 0.31, 0.18], [-0.20, 0.34, 0.19],
-    [0.10, 0.43, 0.22], [0.40, 0.53, 0.23], [0.68, 0.58, 0.22], [0.88, 0.49, 0.19], [1.00, 0.29, 0.16],
+    [-0.55, 0.43, 0.23], [-0.32, 0.42, 0.23], [-0.08, 0.45, 0.24], [0.16, 0.49, 0.25], [0.40, 0.55, 0.24], [0.65, 0.60, 0.23], [0.79, 0.55, 0.21], [0.90, 0.36, 0.17], [0.96, 0.18, 0.13],
   ];
   const segments = 48, vertices = [], indices = [];
   for (const [y, rx, rz] of rings) for (let j = 0; j <= segments; j++) {
@@ -1717,7 +1809,7 @@ function makeCapsuleBetween(start, end, radius, material, parent) {
 
 function initModel(stageEl, loadLabel) {
   stage = stageEl;
-  scene = new THREE.Scene(); scene.background = new THREE.Color('#0a1220');
+  scene = new THREE.Scene(); scene.background = new THREE.Color('#edf2f6');
   camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -1726,77 +1818,62 @@ function initModel(stageEl, loadLabel) {
   renderer.domElement.setAttribute('aria-label', '3D body model driven by live camera posture measurements. Drag to rotate.');
   stage.appendChild(renderer.domElement);
 
-  scene.add(new THREE.HemisphereLight(0xb9ddff, 0x152238, 2.0));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xaebbc6, 2.0));
   const key = new THREE.DirectionalLight(0xffffff, 2.5); key.position.set(-3, 4, 5); scene.add(key);
-  const rim = new THREE.DirectionalLight(0x4ca8ff, 2.1); rim.position.set(3, 1, -3); scene.add(rim);
-  const fill = new THREE.PointLight(0x4ee5c3, 0.9, 8); fill.position.set(0, 1.5, 2.5); scene.add(fill);
-
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(1.8, 64), new THREE.MeshBasicMaterial({ color: 0x172b40, transparent: true, opacity: 0.65 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -3.22; scene.add(floor);
-  const guide = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 4.7, 8), new THREE.MeshBasicMaterial({ color: 0x34516c, transparent: true, opacity: 0.65 }));
-  guide.position.set(0, -0.8, 0); scene.add(guide); // vertical reference line
+  const rim = new THREE.DirectionalLight(0xe2efff, 1.4); rim.position.set(3, 1, -3); scene.add(rim);
+  const fill = new THREE.PointLight(0xfff3e6, 0.8, 8); fill.position.set(0, 1.5, 2.5); scene.add(fill);
 
   torsoGroup = new THREE.Group(); scene.add(torsoGroup);
   bodyGroup = new THREE.Group(); bodyGroup.position.y = -0.65; torsoGroup.add(bodyGroup); // waist pivot
   const bodyContent = new THREE.Group(); bodyContent.position.y = 0.65; bodyGroup.add(bodyContent);
 
-  const skin = new THREE.MeshStandardMaterial({ color: 0x79a8c7, roughness: 0.62, metalness: 0.06, side: THREE.DoubleSide });
-  const skinLight = new THREE.MeshStandardMaterial({ color: 0x9dc6dc, roughness: 0.56, metalness: 0.04 });
-  const spineMat = new THREE.MeshStandardMaterial({ color: 0x7be6cf, emissive: 0x174b49, roughness: 0.35, metalness: 0.1 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: 0x4c83a5, roughness: 0.6, metalness: 0.08 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b2a3d, roughness: 0.7 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc58e6e, roughness: 0.82, metalness: 0 });
+  const skinLight = new THREE.MeshStandardMaterial({ color: 0xd6a181, roughness: 0.78 });
+  const shirt = new THREE.MeshStandardMaterial({ color: 0x526f87, roughness: 0.9, side: THREE.DoubleSide });
+  const collar = new THREE.MeshStandardMaterial({ color: 0x344e62, roughness: 0.92 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: 0.92 });
+  const iris = new THREE.MeshStandardMaterial({ color: 0x4e5048, roughness: 0.7 });
+  const whites = new THREE.MeshStandardMaterial({ color: 0xe9e4dc, roughness: 0.78 });
+  const lips = new THREE.MeshStandardMaterial({ color: 0xa96756, roughness: 0.85 });
 
-  // Pelvis + legs stay upright while the upper body rotates around the waist.
-  const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.39, 28, 20), skin);
-  pelvis.scale.set(1.0, 0.67, 0.72); pelvis.position.set(0, -1.22, 0); torsoGroup.add(pelvis);
-  const shorts = new THREE.Mesh(new THREE.SphereGeometry(0.365, 28, 18), accentMat);
-  shorts.scale.set(1.0, 0.50, 0.74); shorts.position.set(0, -1.34, 0.005); torsoGroup.add(shorts);
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x26364a, roughness: 0.82 });
+  function ellipsoid(parent, mat, pos, dimensions) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), mat);
+    mesh.position.set(...pos); mesh.scale.set(...dimensions); parent.add(mesh); return mesh;
+  }
+  // A clothed chest/shoulder bust: the laptop camera cannot normally observe the legs.
+  bodyContent.add(new THREE.Mesh(makeTorsoGeometry(), shirt));
   for (const sign of [-1, 1]) {
-    makeCapsuleBetween([sign * 0.205, -1.38, 0], [sign * 0.235, -2.22, 0.005], 0.17, skin, torsoGroup);
-    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.145, 20, 16), skinLight);
-    knee.position.set(sign * 0.235, -2.22, 0.012); torsoGroup.add(knee);
-    makeCapsuleBetween([sign * 0.235, -2.22, 0.005], [sign * 0.245, -3.02, 0.035], 0.125, skin, torsoGroup);
-    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.28, 5, 10), shoeMat);
-    foot.rotation.x = Math.PI / 2; foot.rotation.z = Math.PI / 2; foot.scale.set(1.0, 1.0, 0.72);
-    foot.position.set(sign * 0.245, -3.08, 0.13); torsoGroup.add(foot);
+    const sleeve=ellipsoid(bodyContent,shirt,[sign*.53,.53,0],[.21,.33,.23]);
+    sleeve.rotation.z=sign*.24;
   }
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.025,64),shirt);
+  base.scale.z=.53;base.position.y=-.55;bodyContent.add(base);
 
-  bodyContent.add(new THREE.Mesh(makeTorsoGeometry(), skin));
-
-  // Head + neck on their own pivot so neck flexion is independent of the torso.
+  // Neck + face, scaled to the shoulder width of a typical adult bust.
   neckGroup = new THREE.Group(); neckGroup.position.set(0, 0.92, 0); bodyContent.add(neckGroup);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.32, 24), skinLight); neck.position.set(0, 0.18, 0); neckGroup.add(neck);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 32, 24), skinLight);
-  head.scale.set(0.84, 1.12, 0.82); head.position.set(0, 0.56, 0.015); neckGroup.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), new THREE.MeshStandardMaterial({ color: 0x24354b, roughness: 0.9 }));
-  hair.scale.set(0.86, 1.1, 0.83); hair.position.set(0, 0.61, -0.015); neckGroup.add(hair);
-  // Face cues (nose + eyes) on the +Z side so the facing direction is unmistakable.
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.04, 14, 12), skin); nose.position.set(0, 0.54, 0.225); neckGroup.add(nose);
-  for (const s of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), darkMat); eye.position.set(s * 0.085, 0.62, 0.195); neckGroup.add(eye); }
-
-  // Shoulders and arms.
-  const shoulderL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 16), skinLight);
-  shoulderL.scale.set(1.0, 0.86, 0.85); shoulderL.position.set(-0.53, 0.71, 0); bodyContent.add(shoulderL);
-  const shoulderR = shoulderL.clone(); shoulderR.position.x = 0.53; bodyContent.add(shoulderR);
-  for (const s of [-1, 1]) {
-    makeCapsuleBetween([s * 0.61, 0.63, 0], [s * 0.78, -0.06, 0.02], 0.12, skin, bodyContent);
-    makeCapsuleBetween([s * 0.78, -0.06, 0.02], [s * 0.86, -0.58, 0.10], 0.095, skinLight, bodyContent);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 18, 14), skinLight);
-    hand.scale.set(0.78, 1.22, 0.72); hand.position.set(s * 0.87, -0.68, 0.11); bodyContent.add(hand);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.30,40),skin);
+  neck.position.y=.115;neckGroup.add(neck);
+  const neckline = new THREE.Mesh(new THREE.TorusGeometry(.16,.024,12,48),collar);
+  neckline.rotation.x=Math.PI/2;neckline.scale.set(1,.83,1);neckline.position.set(0,-.005,0);neckGroup.add(neckline);
+  // Smooth face with separate jaw, cheek, ear and nose contours.
+  ellipsoid(neckGroup,skinLight,[0,.49,.015],[.216,.305,.204]);
+  ellipsoid(neckGroup,skinLight,[0,.365,.035],[.162,.19,.173]);
+  ellipsoid(neckGroup,skinLight,[0,.295,.08],[.105,.075,.123]);
+  for(const sign of [-1,1]){
+    ellipsoid(neckGroup,skin,[sign*.216,.46,-.005],[.036,.079,.046]);
+    ellipsoid(neckGroup,skinLight,[sign*.103,.424,.144],[.102,.096,.09]);
+    ellipsoid(neckGroup,whites,[sign*.085,.533,.192],[.049,.024,.025]);
+    ellipsoid(neckGroup,iris,[sign*.085,.533,.214],[.018,.018,.006]);
+    const brow=ellipsoid(neckGroup,hairMat,[sign*.084,.581,.188],[.050,.008,.014]);
+    brow.rotation.z=sign*.12;
   }
-
-  // Spine + shoulder-blade markers sit on the BACK surface (-Z).
-  for (let i = 0; i < 12; i++) {
-    const y = 0.76 - i * 0.17;
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(i < 2 ? 0.055 : 0.045, 12, 10), spineMat);
-    dot.position.set(0, y, y > 0.45 ? -0.235 : (y < -0.8 ? -0.215 : -0.205)); dot.scale.set(0.9, 1.0, 0.45); bodyContent.add(dot);
-  }
-  for (const s of [-1, 1]) {
-    const blade = new THREE.Mesh(new THREE.SphereGeometry(0.22, 24, 16), accentMat);
-    blade.scale.set(0.72, 1.18, 0.15); blade.position.set(s * 0.255, 0.43, -0.185); blade.rotation.z = s * -0.24;
-    bodyContent.add(blade); shoulderBlades.push(blade);
-  }
+  ellipsoid(neckGroup,skin,[0,.482,.216],[.042,.072,.051]);
+  ellipsoid(neckGroup,skinLight,[0,.438,.249],[.045,.033,.039]);
+  ellipsoid(neckGroup,lips,[0,.357,.182],[.065,.012,.014]);
+  ellipsoid(neckGroup,skinLight,[0,.34,.179],[.056,.011,.013]);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(1,48,28,0,Math.PI*2,0,Math.PI*.57),hairMat);
+  hair.scale.set(.222,.275,.205);hair.position.set(0,.595,-.018);neckGroup.add(hair);
+  ellipsoid(neckGroup,hairMat,[0,.62,-.111],[.214,.202,.139]);
 
   // Orbit-style drag, no extra libraries.
   const el = renderer.domElement;
@@ -1810,7 +1887,16 @@ function initModel(stageEl, loadLabel) {
   el.addEventListener('pointerup', () => { dragState = null; });
   el.addEventListener('pointercancel', () => { dragState = null; });
 
-  referenceGhost=bodyGroup.clone(true);referenceGhost.position.x=0;referenceGhost.rotation.set(0,0,0);referenceGhost.traverse(o=>{if(o.isMesh)o.material=new THREE.MeshBasicMaterial({color:0x45def5,wireframe:true,transparent:true,opacity:.16,depthWrite:false});});torsoGroup.add(referenceGhost);referenceGhost.visible=true;
+  referenceGhost = new THREE.Group();
+  const guideMat = new THREE.LineDashedMaterial({color:0x48998e,dashSize:.075,gapSize:.045,transparent:true,opacity:.65,depthTest:false});
+  for(const points of [
+    [[0,-.53,0],[0,1.70,0]],
+    [[-.65,.70,0],[.65,.70,0]]
+  ]){
+    const geometry=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(...p)));
+    const line=new THREE.Line(geometry,guideMat);line.computeLineDistances();line.renderOrder=2;referenceGhost.add(line);
+  }
+  torsoGroup.add(referenceGhost);referenceGhost.visible=true;
   updateCameraOrbit(); resizeRenderer();
   window.addEventListener('resize', resizeRenderer);
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (stage.clientWidth && stage.clientHeight) resizeRenderer(); }).observe(stage);
@@ -1819,7 +1905,7 @@ function initModel(stageEl, loadLabel) {
 }
 
 function updateCameraOrbit() {
-  const radius = 8.2, targetY = -0.85;
+  const radius = 4.75, targetY = 0.57;
   camera.position.set(Math.sin(viewYaw) * radius, targetY + Math.sin(viewPitch) * radius * 0.55, Math.cos(viewYaw) * radius);
   camera.lookAt(0, targetY, 0);
 }
@@ -1855,7 +1941,6 @@ function animate() {
   bodyGroup.rotation.z = rad(current.side);
   neckGroup.rotation.x = rad(current.neckForward);
   neckGroup.rotation.z = rad(current.neckSide);
-  shoulderBlades.forEach((b, i) => { b.position.y = 0.43 + (i === 0 ? -1 : 1) * rad(current.side) * 0.08; });
   renderer.render(scene, camera);
 }
 

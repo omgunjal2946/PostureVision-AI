@@ -1,18 +1,12 @@
-# Test report — PostureVision AI 3.0
-
-Environment: Node.js core tests and Python Playwright with local Chromium. The browser tests use an isolated HTML document, a simulated browser-storage implementation and explicit camera-permission denial; they do not exercise a physical webcam. The advanced test blocks HTTPS assets to verify fallback behavior.
+# Test report — PostureVision AI 3.1
 
 | Suite | Actual result |
 |---|---|
-| `node tests/run-core.mjs` | 71 passed, 0 failed |
-| `python tests/browser-smoke.py` | 14 PASS checks |
-| `python tests/advanced-browser.py` | 20 PASS checks |
-| Optional integration and Three.js dependency suite | Not executed |
-| Physical webcam + actual MediaPipe model | Not executed |
-| Actual Three.js/WebGL rendering and baseline overlay | Not executed |
-| Offline asset download script | Not executed against remote sources |
-| Edge / Windows-specific compatibility | Requires user verification |
+| `node tests/run-core.mjs` | 73 passed, 0 failed |
+| Included dependency-free desk-camera integration | Passed: nearby calibration control, hidden hips, head and shoulder corrections, recovery, camera stop |
+| Browser smoke / advanced Playwright checks | Updated for 3.1; could not launch Chromium in this execution environment (missing executable) |
+| Optional jsdom and Three.js dependency suite | Not executed |
+| Physical webcam + actual MediaPipe inference | Not executed |
+| Actual 3D rendering / appearance | Requires local visual verification |
 
-The browser suite tested actual click handlers, navigation, theme, threshold, timer, session save (injected test measurements), CSV export, clear history, camera-denial error, synthetic landmark classification, sustained alert and measured return, labelled demo export, real/demo separation, period filter and exercise-permission handling. No uncaught JS errors were recorded in those runs.
-
-See `TEST_RESULTS.txt` for captured output. These results establish software behavior on test inputs, not medical accuracy or production readiness.
+The 3.0 browser results in `TEST_RESULTS.txt` are retained as prior-version evidence, not proof of the 3.1 layout. The 3.1 desk-camera test drives the real frame-processing pipeline and dashboard through a minimal DOM stub with synthetic landmarks, without a physical camera. Tests establish software behavior, not clinical accuracy.

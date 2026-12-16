@@ -43,7 +43,7 @@ export const CONFIG = {
   TRACKING: { lostGraceMs: 600, maxFrameGapMs: 1500 },
 
   // ---- Calibration -----------------------------------------------------------
-  CALIB: { frames: 30, maxDurationMs: 8000, maxStdDeg: 4, storageKey: 'postureVision.reference.v2' },
+  CALIB: { frames: 30, maxDurationMs: 8000, maxStdDeg: 4, storageKey: 'postureVision.reference.v3.1' },
 
   // ---- Misc ------------------------------------------------------------------
   HEAD_HALF_WIDTH_M: 0.075, // used only when a single ear is visible (profile)

@@ -163,9 +163,20 @@ export async function run() {
   await testAsync('hips hidden, face-on: forward tilt shows N/A (not 0) while side tilt still works', async () => {
     const t = await build(); t.click('start-camera'); await new Promise((r) => setTimeout(r, 10));
     t.feed(800, makeBody({ yaw: 0, hipsVisible: false, shoulderRoll: 12 }));
-    eq(t.txt('current-forward'), 'N/A'); assert(/Hips not in view/.test(t.txt('forward-note')), t.txt('forward-note'));
+    eq(t.txt('current-forward'), 'N/A'); assert(/Hips outside camera view/.test(t.txt('forward-note')), t.txt('forward-note'));
     assert(t.txt('current-side') !== 'N/A' && noFakeZero(t.txt('current-side')), 'side = ' + t.txt('current-side'));
     assert(t.txt('current-neck-forward') !== 'N/A', 'neck forward available from head+shoulders');
+  });
+
+  await testAsync('desktop camera: calibrate beside camera, show good head/shoulders then correction', async () => {
+    const t=await build(); t.click('start-camera'); await new Promise(r=>setTimeout(r,10));
+    t.feed(400,makeBody({yaw:0,hipsVisible:false}));
+    t.click('live-calibrate'); t.feed(1600,makeBody({yaw:0,hipsVisible:false}));
+    assert(t.app.state.reference); eq(t.txt('status-title'),'GOOD POSTURE');
+    t.feed(2000,makeBody({yaw:0,hipsVisible:false,neckForward:30}));
+    eq(t.txt('status-title'),'INCORRECT POSTURE');
+    assert(t.txt('status-suggestion').includes('bring your head back'));
+    eq(t.txt('current-forward'),'N/A');
   });
 
   await testAsync('profile view: neck side tilt and torso side tilt are N/A, forward readings work', async () => {

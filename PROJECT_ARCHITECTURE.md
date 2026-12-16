@@ -12,7 +12,7 @@ flowchart TD
     B --> A[Timed alert manager]
     B --> S[Session statistics]
     B --> T[Behavior tracker]
-    M --> V[Three.js relative-angle model or SVG projection]
+    M --> V[Upper-body Three.js avatar or local Canvas illustration]
     A --> T
     A --> F[Beep and voice feedback]
     S --> H[Local session history]

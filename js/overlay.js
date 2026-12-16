@@ -15,10 +15,12 @@ export class SkeletonOverlay {
     ctx.lineWidth = Math.max(2, w / 300); ctx.strokeStyle = color; ctx.fillStyle = '#f3fffb';
     const ok = (i) => effectiveVisibility(lm[i]) > 0.35;
     for (const [a, b] of SKELETON) {
+      // Monitor the visible head and shoulders; do not draw lower-body guesses.
+      if (a >= 23 || b >= 23) continue;
       if (!ok(a) || !ok(b)) continue;
       ctx.beginPath(); ctx.moveTo(lm[a].x * w, lm[a].y * h); ctx.lineTo(lm[b].x * w, lm[b].y * h); ctx.stroke();
     }
-    for (const i of [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
+    for (const i of [0, 7, 8, 11, 12, 13, 14, 15, 16]) {
       if (!ok(i)) continue;
       ctx.beginPath(); ctx.arc(lm[i].x * w, lm[i].y * h, Math.max(3, w / 190), 0, Math.PI * 2); ctx.fill();
     }

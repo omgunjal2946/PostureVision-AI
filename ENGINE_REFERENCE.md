@@ -107,7 +107,7 @@ A person-attached axis system is built from the 3D shoulders:
 Because f and r come from the person's own shoulders, the same formulas hold for front, diagonal and side views.
 What changes with the view is **reliability**, encoded as a confidence: depth-type angles (forward) are weaker face-on
 (factor 0.55 + 0.45·sin yaw), side-type angles weaker in profile (factor cos yaw), and torso angles are
-penalised when the hips are outside the picture (the network only guesses them). Constant camera tilt cancels
+unavailable when the hips are outside the picture (the network only guesses them). Shoulder-line tilt and reliable head measures can still be used. Constant camera tilt cancels
 out because everything is compared with **your** saved reference, not with an absolute zero.
 
 Orientation yaw = angle of the 3D shoulder line away from the image plane (0° facing the camera, 90° profile),
@@ -115,7 +115,7 @@ raised when one ear is hidden; shown for information only.
 
 ## 4. Verification status (be honest in your viva)
 
-**Verified by automated tests (`npm install` then `npm test`, all passing):**
+**Implemented and covered by the listed automated tests (see TEST_REPORT.md for actual executed suites):**
 JavaScript syntax; HTML ids ↔ JS references; CSS classes; angle formulas recover known angles exactly at
 0/20/45/60/90° yaw using synthetic skeletons; sign conventions; N/A instead of 0 for missing data; orientation
 hysteresis; filter jitter/lag; classifier hysteresis; alert timer start/reset/cool-down; calibration averaging

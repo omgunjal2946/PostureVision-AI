@@ -30,7 +30,7 @@ export class Calibrator {
     this.frames += 1; this.yaws.push(yawDeg);
     for (const id of METRIC_IDS) {
       const m = all[id];
-      if (m && m.value !== null && m.conf >= CONFIG.CONF.show) this.samples[id].push(m.raw ?? m.value);
+      if (m && m.value !== null && m.conf >= CONFIG.CONF.use) this.samples[id].push(m.raw ?? m.value);
     }
     if (this.frames >= this.cfg.frames) return this._finish();
     return this.tick(nowMs);

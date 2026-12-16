@@ -18,7 +18,7 @@ export const ELEMENT_IDS = [
   'camera-video', 'pose-canvas', 'camera-placeholder', 'pose-detection-label', 'camera-warning', 'view-mode',
   'orientation-label', 'yaw-value', 'tracking-confidence', 'start-camera', 'stop-camera', 'camera-help',
   'calibration-forward', 'calibration-side', 'calibration-neck-forward', 'calibration-neck-side',
-  'calibration-progress', 'calibrate', 'clear-reference', 'calibration-state', 'calibration-note',
+  'calibration-progress', 'calibrate', 'live-calibrate', 'live-reference-state', 'live-calibration-progress', 'side-reading-label', 'clear-reference', 'calibration-state', 'calibration-note',
   'alert-delay', 'alert-delay-value', 'alert-state', 'alert-progress', 'test-beep', 'audio-status',
   'session-duration', 'session-good', 'session-bad', 'session-lost', 'session-alerts', 'session-percent', 'session-bar', 'reset-session',
 ];
@@ -48,7 +48,7 @@ export class Dashboard {
   setOverlayLabel(text) { this.el['pose-detection-label'].textContent = text; }
   setCameraRunning(running) {
     this.el['start-camera'].disabled = running; this.el['stop-camera'].disabled = !running;
-    this.el['calibrate'].disabled = !running;
+    this.setCalibrateBusy(!running);
     this.el['camera-placeholder'].classList.toggle('hidden', running);
     if (!running) {
       this.el['pose-detection-label'].textContent = 'WAITING FOR CAMERA';
@@ -60,7 +60,7 @@ export class Dashboard {
   setOrientation(o) {
     if (!o) {
       this.el['orientation-label'].textContent = '—'; this.el['yaw-value'].textContent = '—';
-      this.el['model-orientation'].textContent = 'Current orientation · waiting for camera'; return;
+      this.el['model-orientation'].textContent = 'Reference preview · waiting for camera'; return;
     }
     this.el['orientation-label'].textContent = o.label;
     this.el['yaw-value'].textContent = `${Math.round(o.yaw)}°`;
@@ -78,6 +78,7 @@ export class Dashboard {
   renderReadings(rows, { calibrated, threshold }) {
     for (const r of rows) {
       const frag = FRAG[r.key];
+      if(r.key === 'side') this.el['side-reading-label'].textContent = r.id === 'sideShoulder' ? 'Shoulder tilt' : 'Torso side tilt';
       const card = this.el[`card-${frag}`], big = this.el[`current-${frag}`], small = this.el[`${frag}-delta`];
       const bar = this.el[`${frag}-bar`], note = this.el[`${frag}-note`], mini = this.el[`model-${frag}`];
       card.classList.remove('is-na', 'is-low', 'is-over');
@@ -143,12 +144,13 @@ export class Dashboard {
     this.el['reference-neck-forward'].textContent = f(v.neckForward);
     this.el['reference-neck-side'].textContent = f(v.neckSide);
     this.el['reference-state'].textContent = ref ? 'Personal baseline saved' : "Not saved yet — readings are compared with the camera's vertical";
+    this.el['live-reference-state'].textContent = ref ? 'Reference saved' : 'No reference saved';
     this.el['calibration-state'].textContent = ref
       ? `Reference: saved ${new Date(ref.savedAt).toLocaleTimeString()} (viewing angle ${Math.round(ref.yawDeg)}°)` : 'Reference: not saved';
   }
-  setCalibrationProgress(p) { this.el['calibration-progress'].style.width = `${Math.round(p * 100)}%`; }
-  setCalibrationNote(text) { this.el['calibration-note'].textContent = text; }
-  setCalibrateBusy(busy) { this.el['calibrate'].disabled = busy; }
+  setCalibrationProgress(p) { this.el['calibration-progress'].style.width = `${Math.round(p * 100)}%`; this.el['live-calibration-progress'].style.width = `${Math.round(p * 100)}%`; }
+  setCalibrationNote(text) { this.el['calibration-note'].textContent = text; this.el['live-reference-state'].textContent = text; }
+  setCalibrateBusy(busy) { this.el['calibrate'].disabled = busy; this.el['live-calibrate'].disabled = busy; }
 
   // ---------------- alerts / audio ----------------
   setAlertDelayLabel(sec) { this.el['alert-delay-value'].textContent = String(sec); }

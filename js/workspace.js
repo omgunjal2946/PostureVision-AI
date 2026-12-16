@@ -6,7 +6,7 @@ export function initWorkspace(app, doc = document, win = window) {
   const $ = id => doc.getElementById(id);
   const listen = (id, event, fn) => $(id).addEventListener(event, fn);
   const set = (id, value) => { $(id).textContent = value; };
-  const labels = {live:'Live monitor',history:'Analytics',coach:'Posture coach',settings:'Settings',overview:'Overview',assessment:'Ergonomics',exercise:'Exercise studio',demo:'Examiner demo',technical:'System diagnostics'};
+  const labels = {live:'Monitor',history:'Session history',coach:'Posture tips',settings:'Settings',overview:'Project overview',assessment:'Desk setup checklist',exercise:'Movement counter',demo:'Practice demo',technical:'Diagnostics'};
   let view = 'live';
   function navigate(next, updateHash = true) {
     if (!Object.hasOwn(labels, next)) next = 'live';
@@ -14,6 +14,7 @@ export function initWorkspace(app, doc = document, win = window) {
     for (const key of Object.keys(labels)) $(`view-${key}`).hidden = key !== next;
     for (const b of doc.querySelectorAll('[data-view]')) { const active = b.dataset.view===next; b.classList.toggle('active',active); b.setAttribute('aria-current',active?'page':'false'); }
     set('page-title',labels[next]);
+    $('extra-tools').open = !['live','history','settings'].includes(next);
     if (updateHash && win.location.hash !== `#${next}`) { try { win.history.replaceState(null,'',`#${next}`); } catch { /* navigation works even with restricted history */ } }
     win.scrollTo(0,0);
     if (next==='history') renderHistory();
@@ -54,13 +55,12 @@ export function initWorkspace(app, doc = document, win = window) {
   listen('download-csv','click',()=>{const url=URL.createObjectURL(new Blob([toCsv(records)],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='posturevision-sessions.csv';doc.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   listen('print-report','click',()=>win.print());
   for(const b of doc.querySelectorAll('[data-view], [data-go]')) b.addEventListener('click',()=>navigate(b.dataset.view||b.dataset.go));
-  listen('hero-start','click',()=>{navigate('live'); $('start-camera').click();});
   doc.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();navigate('live');});
   win.addEventListener('hashchange',()=>navigate(win.location.hash.slice(1),false));
   function getPref(k){try{return storage.getItem(`postureVision.pref.${k}`);}catch{return null;}}
   function putPref(k,v){try{storage.setItem(`postureVision.pref.${k}`,v);}catch{}}
-  function applyTheme(dark){doc.documentElement.classList.toggle('dark',dark);set('theme-switch',dark?'Light mode':'Dark mode');}
-  applyTheme(getPref('dark')!=='0');listen('theme-switch','click',()=>{const dark=!doc.documentElement.classList.contains('dark');applyTheme(dark);putPref('dark',dark?'1':'0');});
+  // The workspace intentionally uses a white theme, even for existing dark-theme users.
+  doc.documentElement.classList.remove('dark');
   for(const id of ['threshold','alert-delay']){const pref=getPref(id);if(pref!==null && Number.isFinite(Number(pref))){$(id).value=pref;$(id).dispatchEvent(new Event('input'));}listen(id,'input',()=>putPref(id,$(id).value));}
   const speech=win.speechSynthesis;
   $('voice-toggle').checked=getPref('voice')==='1';if(!speech){$('voice-toggle').checked=false;$('voice-toggle').disabled=true;}
@@ -75,12 +75,12 @@ export function initWorkspace(app, doc = document, win = window) {
   listen('break-start','click',()=>{if(deadline){remaining=Math.max(0,deadline-Date.now());deadline=0;set('break-start','Resume timer');set('break-message','Timer paused.');}else{if(remaining<=0)remaining=timerDuration();deadline=Date.now()+remaining;set('break-start','Pause timer');set('break-message','Reminder running. Keep this page open.');}renderTimer();});
   listen('break-reset','click',()=>{deadline=0;remaining=timerDuration();set('break-start','Start timer');set('break-message','Timer reset.');renderTimer();});
   function refresh(){
-    const s=app.session.snapshot();$('save-session').disabled=s.monitoringMs<=0; $('quick-stop').hidden=!app.state.running; $('hero-start').hidden=app.state.running; $('hero-start').disabled=app.state.starting;
+    const s=app.session.snapshot();$('save-session').disabled=s.goodMs+s.warningMs+s.badMs<=0; $('quick-stop').hidden=!app.state.running; $('live-calibrate').disabled=$('calibrate').disabled;
     const title=$('status-title').textContent,detail=$('status-suggestion').textContent||$('status-description').textContent;
     set('coach-title',title);set('coach-detail',detail);
     if(s.alerts>lastAlerts)speak($('status-suggestion').textContent||'Check your sitting posture.');lastAlerts=s.alerts;
     if(deadline){remaining=Math.max(0,deadline-Date.now());renderTimer();if(!remaining){deadline=0;set('break-start','Start timer');breakDue=true;$('break-complete').disabled=false;set('break-message','Time for a movement break. Stand or change position if comfortable.');speak('Time for a movement break.');app.audio.testBeep().catch(()=>{});}}
   }
-  renderHistory();navigate(win.location.hash.slice(1)||'overview',false);refresh();win.setInterval(refresh,500);
+  renderHistory();navigate(win.location.hash.slice(1)||'live',false);refresh();win.setInterval(refresh,500);
   return {navigate,records:()=>records,refresh:renderHistory};
 }

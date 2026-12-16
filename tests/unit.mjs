@@ -42,11 +42,13 @@ export async function run() {
     assert(prof.all.neckSide.conf < CONFIG.CONF.show, 'neck side conf in profile');
     assert(front.all.forward.conf < prof.all.forward.conf, 'forward conf front < profile');
   });
-  test('hips not visible: torso confidence is reduced, shoulder-line side tilt still usable', () => {
+  test('hips not visible: torso angles unavailable, shoulder-line side tilt still usable', () => {
     const f = measure({ yaw: 0, hipsVisible: true }).m, h = measure({ yaw: 0, hipsVisible: false }).m;
     assert(h.hipsVisible === false && f.hipsVisible === true);
     assert(h.all.forward.conf < f.all.forward.conf, 'forward conf drops');
-    assert(h.all.forward.conf < CONFIG.CONF.show, 'forward is N/A face-on without hips');
+    assert(h.all.forward.value === null && h.all.side.value === null, 'hidden hips must not supply torso readings');
+    const profile = measure({ yaw: 90, hipsVisible: false }).m;
+    assert(profile.all.forward.value === null && profile.all.side.value === null, 'never infer hidden hips even in profile');
     assert(h.all.sideShoulder.conf >= CONFIG.CONF.use, 'shoulder line still usable');
     eq(selectDisplayed(h.all, h.hipsVisible).side.id, 'sideShoulder'); eq(selectDisplayed(f.all, f.hipsVisible).side.id, 'side');
   });
@@ -129,8 +131,14 @@ export async function run() {
   });
   test('messages name the right problem and direction', () => {
     const r = C([{ key: 'neckForward', delta: 20 }, { key: 'side', delta: -18 }]);
-    assert(r.issues[0].text[0].includes('neck is bending forward'));
+    assert(r.issues[0].text[0].includes('head has moved forward'));
     assert(r.issues.some((i) => i.text[0].includes('leaning to your left')));
+  });
+
+  test('cropped-camera shoulder tilt gives shoulder-specific correction', () => {
+    const r=C([{key:'side',id:'sideShoulder',delta:20}]);
+    assert(r.issues[0].text[0].includes('shoulders are uneven'));
+    assert(r.issues[0].text[1].includes('level position'));
   });
 
   section('Alert timer');

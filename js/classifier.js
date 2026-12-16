@@ -12,10 +12,11 @@ import { CONFIG } from './config.js';
 export const STATUS = { GOOD: 'GOOD', WARNING: 'WARNING', INCORRECT: 'INCORRECT', LOST: 'TRACKING_LOST' };
 
 const TEXT = {
-  forward: { pos: ['You are leaning forward.', 'Sit back and lift your chest.'], neg: ['You are leaning backward.', 'Sit up and bring your back forward a little.'] },
+  sideShoulder: { pos: ['Your shoulders are uneven relative to your reference.', 'Relax both shoulders and bring them back to a comfortable, level position.'], neg: ['Your shoulders are uneven relative to your reference.', 'Relax both shoulders and bring them back to a comfortable, level position.'] },
+  forward: { pos: ['You are leaning forward.', 'Move your torso back toward your saved comfortable upright position.'], neg: ['You are leaning backward.', 'Sit up and bring your back forward a little.'] },
   side: { pos: ['Your upper body is leaning to your right.', 'Re-centre your weight over both hips.'], neg: ['Your upper body is leaning to your left.', 'Re-centre your weight over both hips.'] },
-  neckForward: { pos: ['Your neck is bending forward.', 'Draw your chin back and align your ears over your shoulders.'], neg: ['Your head is tilted back.', 'Lower your chin slightly.'] },
-  neckSide: { pos: ['Your head is tilting to your right.', 'Level your head.'], neg: ['Your head is tilting to your left.', 'Level your head.'] },
+  neckForward: { pos: ['Your head has moved forward.', 'Gently bring your head back toward your shoulders and look straight ahead.'], neg: ['Your head is tilted back.', 'Lower your chin slightly.'] },
+  neckSide: { pos: ['Your head is tilting to your right.', 'Bring your head gently back to level, without twisting your neck.'], neg: ['Your head is tilting to your left.', 'Bring your head gently back to level, without twisting your neck.'] },
 };
 
 export class PostureClassifier {
@@ -38,7 +39,7 @@ export class PostureClassifier {
     const issues = items
       .filter((i) => Math.abs(i.delta) >= thresholdDeg * c.warningFraction)
       .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
-      .map((i) => ({ key: i.key, delta: i.delta, text: TEXT[i.key][i.delta >= 0 ? 'pos' : 'neg'] }));
+      .map((i) => ({ key: i.key, delta: i.delta, text: TEXT[i.id === 'sideShoulder' ? 'sideShoulder' : i.key][i.delta >= 0 ? 'pos' : 'neg'] }));
     return { status, maxDelta, issues };
   }
 }

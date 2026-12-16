@@ -81,7 +81,7 @@ export function createApp(deps = {}) {
       classifier.reset(); alerts.reset();
       dashboard.setCalibrationProgress(1); dashboard.setCalibrateBusy(!S.running);
       dashboard.renderReference(S.reference);
-      dashboard.setCalibrationNote('Reference saved. Your posture is now compared with this baseline. Keep the camera in the same position.');
+      dashboard.setCalibrationNote('Reference saved. Keep the camera in the same position and continue working.');
       setTimeout(() => dashboard.setCalibrationProgress(0), 800);
     } else if (res.state === 'failed') {
       dashboard.setCalibrationProgress(0); dashboard.setCalibrateBusy(!S.running);
@@ -150,13 +150,13 @@ export function createApp(deps = {}) {
     if (calibrator.active) handleCalibration(calibrator.push(filtered, o.yaw, t));
 
     // 3D model: measured angles (relative to the reference); N/A joints stay neutral.
-    model?.setPosture(Object.fromEntries(rows.map((r) => [r.key, r.hasValue ? r.delta : null])));
+    model?.setPosture(Object.fromEntries(rows.map((r) => [r.key, calibrated && r.usable ? r.delta : null])));
 
     // Classification (only once a reference exists)
     let kind, result2 = null;
     if (!calibrated) { kind = 'UNCALIBRATED'; classifier.reset(); }
     else {
-      result2 = classifier.update(rows.filter((r) => r.usable).map((r) => ({ key: r.key, delta: r.delta })), S.threshold);
+      result2 = classifier.update(rows.filter((r) => r.usable).map((r) => ({ key: r.key, id: r.id, delta: r.delta })), S.threshold);
       kind = result2.status;
       if (kind === STATUS.LOST) { // valid tracking but nothing reliable for this view
         dashboard.renderReadings(rows, { calibrated, threshold: S.threshold });
@@ -180,27 +180,32 @@ export function createApp(deps = {}) {
       dashboard.renderAlert(a, alerts.delaySec);
       dashboard.showCameraWarning(a.state === 'ALERT');
       dashboard.renderSession(session.snapshot());
-      renderStatus(kind, result2, a, calibrated, m);
+      renderStatus(kind, result2, a, calibrated, m, rows);
     }
   }
 
-  function renderStatus(kind, r, a, calibrated, m) {
+  function renderStatus(kind, r, a, calibrated, m, rows) {
     if (!calibrated) {
-      dashboard.setStatus('CALIBRATE', { description: 'Sit comfortably upright, then press “Save Reference Posture”. Posture checks and alerts start after that.' });
+      dashboard.setStatus('CALIBRATE', {
+        description: 'Your head and shoulders are visible. Save a comfortable sitting reference first.',
+        suggestion: 'Sit naturally upright, relax your shoulders, look ahead, then choose Save reference posture beside the camera.'
+      });
       return;
     }
-    const top = r.issues[0];
-    const limited = !m.hipsVisible ? ' (hips not in view: some torso angles are limited)' : '';
+    const goodScope = m.hipsVisible ? 'The reliable visible measurements' : 'The available head and shoulder measurements';
+    const limited = rows.some(row => !row.usable) ? ' Other angles are not reliably measurable from this view.' : '';
     if (kind === STATUS.GOOD) {
-      dashboard.setStatus(kind, { description: `Excellent! Your posture is within the selected range.${limited}` });
-    } else if (kind === STATUS.WARNING) {
-      dashboard.setStatus(kind, { description: `${top ? top.text : 'Your posture is drifting from your reference.'} Please adjust your sitting position.`, suggestion: top?.text[1] ?? '' });
-    } else {
-      const names = r.issues.slice(0, 2).map((i) => i.text[0]).join(' ');
-      const tail = a.state === 'ALERT' ? `Incorrect posture has lasted ${(a.elapsedMs / 1000).toFixed(0)} s.`
-        : `Alert in ${(a.remainingMs / 1000).toFixed(1)} s if it continues.`;
-      dashboard.setStatus(kind, { description: `${names} ${tail}`, suggestion: top?.text[1] ?? 'Please adjust your sitting position.', pulsing: a.state === 'ALERT' });
+      dashboard.setStatus(kind, { description: `${goodScope} are within your reference range.${limited}`, suggestion: 'Keep working comfortably. Change positions regularly.' });
+      return;
     }
+    const issues = r.issues.slice(0, 3);
+    const names = issues.map(i => i.text[0]).join(' ') || 'Your visible posture is outside your reference range.';
+    const corrections = issues.map(i => i.text[1]).join(' ') || 'Return gently toward your saved reference.';
+    const tail = kind === STATUS.INCORRECT
+      ? (a.state === 'ALERT' ? `Alert active for sustained deviation.` : `Alert in ${(a.remainingMs / 1000).toFixed(1)} s if it continues.`)
+      : '';
+    dashboard.setStatus(kind, { description: `${names} ${tail}`.trim(),
+      suggestion: corrections, pulsing: a.state === 'ALERT' });
   }
 
   // ------------------------------------------------------------------ camera lifecycle
@@ -233,13 +238,13 @@ export function createApp(deps = {}) {
       await camera.start();
       if(generation!==S.startGeneration){camera.stop();return;}
       S.running = true;
-      dashboard.setCameraRunning(true);
+      dashboard.setCameraRunning(true); dashboard.setCalibrateBusy(true);
       dashboard.setConnection('Webcam connected', '#62e4c5');
       dashboard.setStatus('IDLE', { title: 'LOADING AI MODEL', description: 'Camera is on. Loading the pose model (first time may take a few seconds)…' });
       dashboard.setOverlayLabel('LOADING AI MODEL…');
       await detector.init((txt) => { dashboard.setHelp(txt); dashboard.setOverlayLabel(txt.toUpperCase()); });
       if (!S.running || generation!==S.startGeneration) return; // user pressed Stop while the model was loading
-      resetTemporal(); session.pause(); S.lastVideoTime = -1; S.lastDetectT = 0; S.detectErrors = 0;
+      dashboard.setCalibrateBusy(false); resetTemporal(); session.pause(); S.lastVideoTime = -1; S.lastDetectT = 0; S.detectErrors = 0;
       dashboard.setHelp('AI is tracking your posture. Keep your head and shoulders visible.');
       dashboard.setStatus('IDLE', { title: 'DETECTING POSTURE', description: 'Looking for your body…' });
       loop();
@@ -259,6 +264,7 @@ export function createApp(deps = {}) {
     dashboard.setCameraRunning(false);
     dashboard.renderNoReadings('Tracking required'); dashboard.renderRawPreviewEmpty();
     dashboard.renderAlert({ state: 'IDLE' }, alerts.delaySec); dashboard.renderSession(session.snapshot());
+    dashboard.setCalibrationNote(S.reference ? 'Reference saved. Start the camera to continue.' : 'Start the camera to save a reference.');
     dashboard.setConnection(isError ? 'Camera unavailable' : 'Camera stopped', '#ffbd73');
     dashboard.setHelp(message || 'Camera stopped. Press Start Camera to resume monitoring.');
     dashboard.setStatus('IDLE', { title: isError ? 'CAMERA PROBLEM' : 'CAMERA STOPPED', description: message || 'Start the camera to resume posture monitoring.' });
@@ -276,6 +282,7 @@ export function createApp(deps = {}) {
     const res = await audio.testBeep();
     dashboard.setAudioStatus(res.ok ? 'ok' : 'bad', res.ok ? 'Audio: beep played ✓ (if you heard nothing, check volume)' : `Audio problem: ${res.error?.message || res.state}`);
   });
+  on('live-calibrate', 'click', () => dashboard.el['calibrate'].click());
   on('calibrate', 'click', () => {
     if (!S.running || !detector.ready) { dashboard.setCalibrationNote('Start the camera first.'); return; }
     audio.unlock();
@@ -310,7 +317,7 @@ export function createApp(deps = {}) {
     } catch (e) {
       console.error('3D model unavailable:', e); model = null;
       dashboard.el['model-load'].classList.remove('hidden');
-      dashboard.el['model-load'].textContent = '3D unavailable · showing local angle projection. Check internet/WebGL to restore 3D.';
+      dashboard.el['model-load'].textContent = 'Local avatar · 3D unavailable';
     }
   }
 
