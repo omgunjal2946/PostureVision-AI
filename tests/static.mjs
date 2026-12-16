@@ -16,6 +16,21 @@ export async function run() {
   test('every JavaScript file passes syntax validation (node --check)', () => {
     for (const f of jsFiles) execFileSync(process.execPath, ['--check', path.join(root, 'js', f)]);
   });
+  test('only Monitor, Session history and Settings exist as navigation and pages', () => {
+    const views=[...html.matchAll(/data-view="([^"]+)"/g)].map(m=>m[1]);
+    const sections=[...html.matchAll(/<section class="view" id="view-([^"]+)"/g)].map(m=>m[1]);
+    assert(views.join(',')==='live,history,settings', views.join(','));
+    assert(sections.join(',')==='live,history,settings', sections.join(','));
+    assert(!/id="extra-tools"|class="sidebar-bottom"|Private by design/.test(html));
+  });
+  test('workspace and analytics literal DOM references exist on the remaining pages', () => {
+    for (const f of ['advanced.js','workspace.js']) {
+      const src=read('js/'+f);
+      for(const m of src.matchAll(/(?:\$|set|listen)\('([^']+)'/g)){
+        assert(htmlIds.includes(m[1]), f+' -> '+m[1]);
+      }
+    }
+  });
   test('no duplicate element ids in index.html', () => {
     const dup = htmlIds.filter((id, i) => htmlIds.indexOf(id) !== i); assert(!dup.length, 'duplicates: ' + dup);
   });

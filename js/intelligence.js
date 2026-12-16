@@ -31,7 +31,3 @@ export function analyze(records){
  const ranked=Object.entries(dev).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
  return {score:quality(sums),ranked,events,avg,corrected:corrected.length,success:events.length?100*corrected.length/events.length:null,firstCount:first.length,median,predictAt:first.length>=3?Math.max(0,median-120000):null,hours:Object.fromEntries(Object.entries(hours).map(([h,v])=>[h,quality(v)]))};
 }
-export class ArmCounter {
- constructor(){this.reset();} reset(){this.reps=0;this.phase='lower';this.since=null;}
- update(lm,t){const p=[11,12,15,16].map(i=>lm?.[i]);if(p.some(x=>!x||!Number.isFinite(x.visibility)||x.visibility<.6||x.x<0||x.x>1||x.y<0||x.y>1)){this.since=null;return 'Show shoulders and both wrists';}const [ls,rs,lw,rw]=p;const raised=lw.y<ls.y-.035&&rw.y<rs.y-.035,lowered=lw.y>ls.y+.07&&rw.y>rs.y+.07;const match=this.phase==='lower'?raised:lowered;if(!match){this.since=null;return this.phase==='lower'?'Raise both hands to a comfortable height above shoulders':'Lower both hands';}this.since??=t;if(t-this.since>=300){this.since=null;if(this.phase==='lower')this.phase='raise';else{this.phase='lower';this.reps++;}}return this.phase==='lower'?'Raise both hands':'Lower both hands';}
-}

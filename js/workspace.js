@@ -6,19 +6,17 @@ export function initWorkspace(app, doc = document, win = window) {
   const $ = id => doc.getElementById(id);
   const listen = (id, event, fn) => $(id).addEventListener(event, fn);
   const set = (id, value) => { $(id).textContent = value; };
-  const labels = {live:'Monitor',history:'Session history',coach:'Posture tips',settings:'Settings',overview:'Project overview',assessment:'Desk setup checklist',exercise:'Movement counter',demo:'Practice demo',technical:'Diagnostics'};
+  const labels = {live:'Monitor',history:'Session history',settings:'Settings'};
   let view = 'live';
   function navigate(next, updateHash = true) {
-    if (!Object.hasOwn(labels, next)) next = 'live';
+    if (!Object.hasOwn(labels, next)) { next = 'live'; updateHash = true; }
     view = next;
     for (const key of Object.keys(labels)) $(`view-${key}`).hidden = key !== next;
     for (const b of doc.querySelectorAll('[data-view]')) { const active = b.dataset.view===next; b.classList.toggle('active',active); b.setAttribute('aria-current',active?'page':'false'); }
     set('page-title',labels[next]);
-    $('extra-tools').open = !['live','history','settings'].includes(next);
     if (updateHash && win.location.hash !== `#${next}`) { try { win.history.replaceState(null,'',`#${next}`); } catch { /* navigation works even with restricted history */ } }
     win.scrollTo(0,0);
     if (next==='history') renderHistory();
-    if (next==='coach') refresh();
     win.requestAnimationFrame(()=>win.dispatchEvent(new Event('resize')));
   }
   let storage;
@@ -34,7 +32,7 @@ export function initWorkspace(app, doc = document, win = window) {
     for (const id of ['download-csv','print-report','clear-history']) $(id).disabled=!records.length;
     const body=$('history-body');body.replaceChildren();
     for(const r of records){const row=node('tr');for(const v of [new Date(r.endedAt).toLocaleString(),fmtDuration(r.monitoringMs),fmtDuration(r.goodMs),fmtDuration(r.warningMs),fmtDuration(r.badMs),pct(quality(r)),r.alerts])row.append(node('td',v));
-      const td=node('td'),details=node('button','Details','button button-quiet'),button=node('button','Delete','button button-quiet');details.type='button';details.addEventListener('click',()=>{const dialog=$('session-detail');$('session-detail-title').textContent=`Session · ${new Date(r.endedAt).toLocaleString()}`;const list=$('session-detail-body');list.replaceChildren();for(const text of [`Quality: ${pct(quality(r))}`,`Tracking lost: ${fmtDuration(r.lostMs)}`,`Uncalibrated: ${fmtDuration(r.uncalibratedMs)}`,`Best good streak: ${fmtDuration(r.bestStreak)}`,`Completed movement breaks: ${r.breaks||0}`,...(r.events||[]).map(e=>`${fmtDuration(e.alertMs)} · ${e.key} · ${e.outcome}${e.responseMs==null?'':` · ${(e.responseMs/1000).toFixed(1)} s`}`)])list.append(node('p',text,'event-row'));dialog.showModal();});td.append(details);button.type='button';button.setAttribute('aria-label',`Delete session from ${new Date(r.endedAt).toLocaleString()}`);button.addEventListener('click',()=>{if(win.confirm('Delete this saved session?')&&persist(records.filter(x=>x.id!==r.id)))renderHistory();});td.append(button);row.append(td);body.append(row);}
+      const td=node('td'),details=node('button','Details','button button-quiet'),button=node('button','Delete','button button-quiet');details.type='button';details.addEventListener('click',()=>{const dialog=$('session-detail');$('session-detail-title').textContent=`Session · ${new Date(r.endedAt).toLocaleString()}`;const list=$('session-detail-body');list.replaceChildren();for(const text of [`Quality: ${pct(quality(r))}`,`Tracking lost: ${fmtDuration(r.lostMs)}`,`Uncalibrated: ${fmtDuration(r.uncalibratedMs)}`,`Best good streak: ${fmtDuration(r.bestStreak)}`,...(r.events||[]).map(e=>`${fmtDuration(e.alertMs)} · ${e.key} · ${e.outcome}${e.responseMs==null?'':` · ${(e.responseMs/1000).toFixed(1)} s`}`)])list.append(node('p',text,'event-row'));dialog.showModal();});td.append(details);button.type='button';button.setAttribute('aria-label',`Delete session from ${new Date(r.endedAt).toLocaleString()}`);button.addEventListener('click',()=>{if(win.confirm('Delete this saved session?')&&persist(records.filter(x=>x.id!==r.id)))renderHistory();});td.append(button);row.append(td);body.append(row);}
     const chart=$('trend-chart');chart.replaceChildren();
     if(!records.length){chart.append(node('div','Your chart will appear here after your first saved session.','empty-state'));return;}
     for(const r of records.slice(0,7).reverse()){const col=node('div',undefined,'trend-col'),wrap=node('div',undefined,'trend-bar-wrap'),bar=node('div',undefined,'trend-bar');bar.style.height=`${quality(r)??0}%`;wrap.append(bar);col.append(node('strong',pct(quality(r))),wrap,node('span',new Date(r.endedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'})));col.title=`${new Date(r.endedAt).toLocaleString()}: ${pct(quality(r))}`;chart.append(col);}
@@ -67,19 +65,9 @@ export function initWorkspace(app, doc = document, win = window) {
   listen('voice-toggle','change',()=>{putPref('voice',$('voice-toggle').checked?'1':'0');if(!$('voice-toggle').checked)speech?.cancel();});
   let lastAlerts=0;
   function speak(text){if(speech&&$('voice-toggle').checked&&typeof win.SpeechSynthesisUtterance==='function'){speech.cancel();speech.speak(new win.SpeechSynthesisUtterance(text));}}
-  let deadline=0,remaining=25*60*1000,breakDue=false;
-  listen('break-complete','click',()=>{if(!breakDue){set('break-message','Start a reminder first; completion is available when the timer ends.');return;}breakDue=false;app.behavior.breaks++;$('break-complete').disabled=true;set('break-message','Movement break marked complete (self-reported).');});
-  function timerDuration(){return Math.min(120,Math.max(1,Number($('break-minutes').value)||25))*60000;}
-  function renderTimer(){set('break-clock',fmtDuration(Math.ceil(remaining/1000)*1000));}
-  listen('break-minutes','change',()=>{const ms=timerDuration();$('break-minutes').value=ms/60000;if(!deadline){remaining=ms;renderTimer();}});
-  listen('break-start','click',()=>{if(deadline){remaining=Math.max(0,deadline-Date.now());deadline=0;set('break-start','Resume timer');set('break-message','Timer paused.');}else{if(remaining<=0)remaining=timerDuration();deadline=Date.now()+remaining;set('break-start','Pause timer');set('break-message','Reminder running. Keep this page open.');}renderTimer();});
-  listen('break-reset','click',()=>{deadline=0;remaining=timerDuration();set('break-start','Start timer');set('break-message','Timer reset.');renderTimer();});
   function refresh(){
     const s=app.session.snapshot();$('save-session').disabled=s.goodMs+s.warningMs+s.badMs<=0; $('quick-stop').hidden=!app.state.running; $('live-calibrate').disabled=$('calibrate').disabled;
-    const title=$('status-title').textContent,detail=$('status-suggestion').textContent||$('status-description').textContent;
-    set('coach-title',title);set('coach-detail',detail);
     if(s.alerts>lastAlerts)speak($('status-suggestion').textContent||'Check your sitting posture.');lastAlerts=s.alerts;
-    if(deadline){remaining=Math.max(0,deadline-Date.now());renderTimer();if(!remaining){deadline=0;set('break-start','Start timer');breakDue=true;$('break-complete').disabled=false;set('break-message','Time for a movement break. Stand or change position if comfortable.');speak('Time for a movement break.');app.audio.testBeep().catch(()=>{});}}
   }
   renderHistory();navigate(win.location.hash.slice(1)||'live',false);refresh();win.setInterval(refresh,500);
   return {navigate,records:()=>records,refresh:renderHistory};

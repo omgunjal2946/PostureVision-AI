@@ -26,12 +26,12 @@
 24. **What is behavioral analytics?** Summarizing measured durations, deviations, response times and hourly quality across recorded sessions.
 25. **How does predictive assistance work?** Use median time to first sustained alert from at least three alerted sessions, minus a two-minute lead.
 26. **Is the prediction trained ML?** No. MediaPipe is pretrained AI; the preventive heuristic is transparent statistical logic.
-27. **How does the coach work?** It matches supported question topics to actual saved summary statistics and predefined general guidance.
-28. **Does the coach use an LLM?** No, the included version is a local rule-based assistant.
-29. **How does the exercise counter work?** It detects wrists above and then below shoulders for stable intervals; one completed cycle counts one repetition.
+27. **How is corrective feedback generated?** The classifier maps reliable calibrated deviations to specific guidance.
+28. **Does feedback use an LLM?** No. MediaPipe estimates pose landmarks; deterministic measurement and classification logic generates the correction.
+29. **Why only three pages?** The workspace focuses on monitoring, genuine session history and alert/calibration settings.
 30. **Where are records stored?** Browser localStorage in guest mode; only measurements and events, not webcam footage.
 31. **Why no database?** A local-first demo is easier to run without internet; multi-user backend is future work in this release.
-32. **How does offline demo work?** It creates labelled synthetic landmarks and feeds independent instances of the actual angle, filter, classifier and alert modules.
+32. **How is the pipeline tested?** Synthetic landmark inputs in automated tests exercise the actual angle, filter, classifier and alert modules separately from user sessions.
 33. **What tests were run?** Core math, storage, behavior and static tests plus isolated Chromium navigation, simulation, export and failure-handling checks. Physical webcam tests were not run here.
 34. **What are the limitations?** Occlusion, lighting, camera position and monocular estimation affect accuracy; real WebGL/model loading needs local verification. It is not a clinical assessment.
 35. **What is future scope?** Physical validation, secure multi-user backend, additional guided movements, more calibrated features and evidence-based predictive model evaluation.

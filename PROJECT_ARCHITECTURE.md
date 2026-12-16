@@ -18,9 +18,9 @@ flowchart TD
     S --> H[Local session history]
     T --> H
     H --> I[Analytics and median heuristic]
-    I --> Q[Rule-based coach and preventive reminder]
+    I --> Q[Live guidance and preventive reminder]
     H --> R[CSV JSON and print report]
-    D[Labelled synthetic demo] --> E[Independent instances of same engine modules]
+    D[Automated synthetic tests] --> E[Independent test instances of engine modules]
     E --> X[Separate simulated output and export]
 ```
 
@@ -33,7 +33,7 @@ flowchart TD
 - `classifier.js`, `alerts.js`: hysteresis and sustained alert timing; good/warning/incorrect/lost states.
 - `session.js`, `intelligence.js`: duration accounting, weighted quality, event tracking, aggregated behavior, arm-raise state machine.
 - `history.js`: validate and normalize bounded storage; `workspace.js`: navigation, persistence, preference controls and reports.
-- `advanced.js`: analytics, coaching, assessment, exercise, diagnostics and isolated demo. `demo-body.js`: deterministic synthetic landmark source only.
+- `advanced.js`: live metrics, upper-body visualization controls and history analytics. Synthetic landmarks are used only by tests.
 - `model3d.js`: stylized procedural body controlled by relative torso/head angles; reference wireframe.
 - `build-browser.py`: local modules become a classic JS bundle; `serve.py`: local HTTP, explicit JS/WASM MIME types and no cache.
 
@@ -45,10 +45,9 @@ flowchart LR
   G --> B[Calibrate reference]
   G --> C[Monitor and correct]
   G --> D[Save session]
-  G --> E[Review analytics and coach]
+  G --> E[Review session history]
   G --> F[Exercise and breaks]
   G --> H[Export or delete records]
-  G --> I[Run isolated demo]
 ```
 
 ## Sequence: sustained alert and correction

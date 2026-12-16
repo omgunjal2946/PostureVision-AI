@@ -113,8 +113,6 @@ export function createApp(deps = {}) {
     S.lastFrameT = t;
 
     const lm = result?.landmarks, world = result?.worldLandmarks;
-    S.latestLandmarks = lm || null; S.latestFrameAt = t;
-    if(S.exerciseActive){if(lm)overlay.draw(lm, video);else overlay.clear(); session.pause(); behavior.interrupt(); return;}
     if (!lm || !world) { overlay.clear(); handleLost(t, 'NO PERSON DETECTED'); return; }
     const vis = assessVisibility(lm);
     overlay.draw(lm, video);
@@ -256,7 +254,7 @@ export function createApp(deps = {}) {
   }
 
   function stopCamera(message, isError = false) {
-    S.startGeneration++; S.running = false; S.latest = null; S.latestLandmarks = null; S.exerciseActive = false;
+    S.startGeneration++; S.running = false; S.latest = null;
     if (S.raf) cancel(S.raf); S.raf = null;
     calibrator.cancel(); dashboard.setCalibrationProgress(0);
     camera.stop(); overlay.clear();
@@ -306,7 +304,7 @@ export function createApp(deps = {}) {
     dashboard.describeAudioState(audio.state);
     audio.installAutoUnlock?.(doc);
     win.addEventListener?.('beforeunload', () => { camera.stop(); detector.close(); });
-    doc.addEventListener?.('visibilitychange',()=>{if(doc.hidden){resetTemporal();session.pause();S.latest=null;S.latestLandmarks=null;}});
+    doc.addEventListener?.('visibilitychange',()=>{if(doc.hidden){resetTemporal();session.pause();S.latest=null;}});
     try {
       const loader = deps.loadModel || (() => import('./model3d.js'));
       let timeout;

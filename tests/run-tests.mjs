@@ -1,3 +1,4 @@
+import { run as workspace } from './workspace.mjs';
 import { run as intelligence } from './intelligence.mjs';
 import { summary } from './harness.mjs';
 import { run as unit } from './unit.mjs';
@@ -17,6 +18,7 @@ await unit();
 await static_();
 await history();
 await intelligence();
+await workspace();
 await integration();
 await model();
 console.log(`\nUnexpected console errors/warnings from the app: ${unexpected.length}`);

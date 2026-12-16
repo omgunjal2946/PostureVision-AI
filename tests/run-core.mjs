@@ -1,3 +1,4 @@
+import { run as workspace } from './workspace.mjs';
 import { run as deskMonitor } from './desk-monitor.mjs';
 import { run as intelligence } from './intelligence.mjs';
 import { summary } from './harness.mjs';
@@ -8,5 +9,6 @@ await unit();
 await staticChecks();
 await history();
 await intelligence();
+await workspace();
 await deskMonitor();
 summary();

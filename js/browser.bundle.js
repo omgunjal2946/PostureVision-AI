@@ -5,16 +5,8 @@ const factories=Object.create(null), cache=Object.create(null);
 function requireModule(name){if(cache[name])return cache[name];const exports={};cache[name]=exports;factories[name](exports);return exports;}
 factories['advanced.js']=function(exports){
 const { paintUpperAvatar } = requireModule('upper-avatar.js');
-const { analyze, quality, DEVIATIONS, BehaviorTracker, ArmCounter } = requireModule('intelligence.js');
+const { analyze, quality, DEVIATIONS } = requireModule('intelligence.js');
 const { fmtDuration } = requireModule('dashboard.js');
-const { makeBody } = requireModule('demo-body.js');
-const { assessVisibility } = requireModule('landmarks.js');
-const { bodyFrame, computeMeasurements, selectDisplayed } = requireModule('angles.js');
-const { PostureClassifier } = requireModule('classifier.js');
-const { AlertManager } = requireModule('alerts.js');
-const { SessionStats } = requireModule('session.js');
-const { MeasurementFilter } = requireModule('filters.js');
-const { CONFIG } = requireModule('config.js');
 
 function initAdvanced(app, workspace, doc=document, win=window){
  const $=id=>doc.getElementById(id), set=(id,v)=>{$(id).textContent=v;}, listen=(id,fn)=>$(id).addEventListener('click',fn), pct=v=>v==null?'—':Math.round(v)+'%', seconds=v=>v==null?'—':(v/1000).toFixed(1)+' s';
@@ -23,38 +15,16 @@ function initAdvanced(app, workspace, doc=document, win=window){
  function bars(el,ranked){el.replaceChildren();if(!ranked.length){el.append(node('p','No recorded deviation durations yet.','section-copy'));return;}const max=Math.max(...ranked.map(r=>r[1]));for(const [key,v] of ranked){const row=node('div',null,'insight-bar'),label=node('div',null,'bar-label'),track=node('div',null,'bar-track'),fill=node('div',null,'bar-fill');label.append(node('span',DEVIATIONS[key]||key),node('strong',fmtDuration(v)));fill.style.width=`${100*v/max}%`;track.append(fill);row.append(label,track);el.append(row);}}
  function timeline(el,events){el.replaceChildren();if(!events.length){el.append(node('p','No sustained alert episodes recorded.','section-copy'));return;}for(const e of events.slice(-10).reverse()){const row=node('div',null,'event-row');row.append(node('strong',DEVIATIONS[e.key]||'Posture deviation'),node('span',`At ${fmtDuration(e.alertMs)} · ${e.outcome==='corrected'?'Returned to acceptable in '+seconds(e.responseMs):e.outcome==='open'?'Awaiting correction':'Tracking interrupted'}`));el.append(row);}}
  function heat(el,hours){el.replaceChildren();for(let h=0;h<24;h++){const v=hours[h],n=node('div',String(h).padStart(2,'0'),'heat-cell');n.title=`${h}:00 · ${v==null?'No samples':pct(v)}`;if(v!=null){n.style.background=v>=80?'#087f75':v>=60?'#92701b':'#a73d49';n.style.color='white';}el.append(n);}}
- function drawTwin(svg,rows,side=false){const vals=Object.fromEntries((rows||[]).filter(r=>r.usable).map(r=>[r.key,r.delta]));const a=vals[side?'forward':'side'],b=vals[side?'neckForward':'neckSide'];const rad=x=>(x||0)*Math.PI/180,hip=[100,155],shoulder=[100+Math.sin(rad(a))*67,155-Math.cos(rad(a))*67],head=[shoulder[0]+Math.sin(rad(b))*36,shoulder[1]-Math.cos(rad(b))*36];const g=svg.querySelector('.twin-current');g.setAttribute('visibility',a==null&&b==null?'hidden':'visible');const line=g.querySelector('path');line.setAttribute('d',`M${hip.join(' ')} L${shoulder.join(' ')} L${head.join(' ')} M${shoulder[0]-22} ${shoulder[1]} L${shoulder[0]+22} ${shoulder[1]}`);const c=g.querySelector('circle');c.setAttribute('cx',head[0]);c.setAttribute('cy',head[1]-9);g.style.color=Math.max(Math.abs(a||0),Math.abs(b||0))>=15?'#fb7185':'#38bdf8';}
  function chart(el,samples){const pts=samples.filter(x=>Number.isFinite(x.max));if(!pts.length){el.setAttribute('points','');return;}const end=pts.at(-1).t;el.setAttribute('points',pts.map(p=>`${Math.max(0,300-(end-p.t)/60000*300).toFixed(1)},${(70-Math.min(45,p.max)/45*65).toFixed(1)}`).join(' '));}
  let days=7, lastSig='',predictionSpoken=false, avatarView='perspective';
  function records(){return workspace.records().filter(r=>days===0||r.endedAt>=Date.now()-days*86400000);}
- function refreshHistory(force=false){const rs=records(),sig=days+'|'+rs.map(r=>r.id).join(',');if(!force&&sig===lastSig)return;lastSig=sig;const a=analyze(rs);set('overview-score',pct(a.score));set('overview-sessions',rs.length);set('overview-response',seconds(a.avg));set('overview-corrections',pct(a.success));set('insight-headline',a.ranked.length?`${DEVIATIONS[a.ranked[0][0]]} is your most frequent recorded deviation.`:'Build your posture baseline');set('insight-detail',a.ranked.length?`Recorded for ${fmtDuration(a.ranked[0][1])} during incorrect-posture periods. Try changing position regularly.`:'Complete a calibrated monitoring session to unlock personalized insights.');set('predict-text',a.predictAt==null?`Insufficient evidence: ${a.firstCount}/3 sessions with a sustained alert. No preventive prediction yet.`:`Based on ${a.firstCount} sessions with alerts, first alerts typically occur at ${fmtDuration(a.median)} of monitoring. Preventive reminder at ${fmtDuration(a.predictAt)} (historical median minus 2 min).`);set('analytics-response',seconds(a.avg));set('analytics-success',pct(a.success));set('analytics-events',a.events.length);bars($('deviation-bars'),a.ranked);timeline($('history-events'),a.events);heat($('heatmap'),a.hours);set('filter-label',days?`Last ${days} days`:'All sessions');}
+ function refreshHistory(force=false){const rs=records(),sig=days+'|'+rs.map(r=>r.id).join(',');if(!force&&sig===lastSig)return;lastSig=sig;const a=analyze(rs);set('analytics-response',seconds(a.avg));set('analytics-success',pct(a.success));set('analytics-events',a.events.length);bars($('deviation-bars'),a.ranked);timeline($('history-events'),a.events);heat($('heatmap'),a.hours);set('filter-label',days?`Last ${days} days`:'All sessions');}
  for(const b of doc.querySelectorAll('[data-days]'))b.addEventListener('click',()=>{days=Number(b.dataset.days);for(const k of doc.querySelectorAll('[data-days]'))k.classList.toggle('chosen',k===b);refreshHistory(true);});
  listen('export-json',()=>download('posturevision-records.json',JSON.stringify(workspace.records(),null,2),'application/json'));
- listen('coach-ask',()=>{const q=$('coach-question').value.trim().toLowerCase(),a=analyze(records());let ans;if(/break|rest|move/.test(q))ans='Change position regularly; use the movement timer to plan a comfortable break. '+$('predict-text').textContent;else if(/response|correct|alert/.test(q))ans=a.events.length?`Recorded ${a.events.length} alert episodes; ${a.corrected} returned to acceptable posture. Mean observed correction: ${seconds(a.avg)}.`:'No sustained alert episodes have been recorded yet.';else if(/common|problem|neck|lean/.test(q))ans=a.ranked.length?`${DEVIATIONS[a.ranked[0][0]]} accounts for the largest measured deviation duration (${fmtDuration(a.ranked[0][1])}). Adjust your setup and vary your position.`:'No recorded deviations yet.';else if(/desk|chair|screen|setup|workstation/.test(q))ans='Use the Ergonomics checklist to assess your screen, chair and desk. A webcam cannot determine the full workstation setup.';else if(/score|today|week|improv|posture/.test(q))ans=a.score==null?'No classified history in the selected period. Save a calibrated session first.':`Your selected-period quality score is ${pct(a.score)} across ${records().length} saved sessions. It is an application-defined awareness score, not a clinical metric.`;else ans='Ask about posture score, common deviations, correction response, workstation setup or breaks. This local assistant uses saved measurements and predefined guidance.';set('coach-answer',ans);});
- for(const b of doc.querySelectorAll('[data-question]'))b.addEventListener('click',()=>{$('coach-question').value=b.dataset.question;$('coach-ask').click();});
- const questions=[['Monitor','Screen at a comfortable height and distance','Adjust monitor height or distance until comfortable.'],['Chair','Chair supports my back comfortably','Check back support and chair height.'],['Feet','Feet are supported','Consider stable foot support if needed.'],['Keyboard','Keyboard and mouse are comfortably reachable','Keep input devices within comfortable reach.'],['Breaks','I change position regularly','Plan movement breaks rather than holding one position.']];
- for(const [key,label] of questions){const l=node('label',null,'check-row'),c=node('input');c.type='checkbox';c.dataset.check=key;l.append(c,node('span',label));$('assessment-checks').append(l);}
- try{const saved=JSON.parse(win.localStorage.getItem('pv.assessment')||'[]');for(const c of doc.querySelectorAll('[data-check]'))c.checked=saved.includes(c.dataset.check);}catch{}
- listen('assessment-save',()=>{const checked=[...doc.querySelectorAll('[data-check]:checked')].map(c=>c.dataset.check);try{win.localStorage.setItem('pv.assessment',JSON.stringify(checked));}catch{}set('assessment-score',`${checked.length}/${questions.length}`);const out=$('assessment-result');out.replaceChildren();for(const [key,,tip] of questions)if(!checked.includes(key))out.append(node('p',tip,'event-row'));if(checked.length===questions.length)out.append(node('p','All self-reported checklist items are complete. Continue to vary your posture.'));});
  listen('view-front',()=>{app.modelView('front');avatarView='front';});listen('view-profile',()=>{app.modelView('side');avatarView='side';});listen('view-perspective',()=>{app.modelView('perspective');avatarView='perspective';});$('reference-toggle').addEventListener('change',e=>{app.modelReference(e.target.checked);});
  listen('reset-view',()=>{avatarView='perspective';});
- const arms=new ArmCounter();let exercise=false;listen('exercise-start',async()=>{if(exercise)return;arms.reset();set('exercise-reps','0');exercise=true;app.state.exerciseActive=true;app.behavior.interrupt();app.alerts.reset();set('exercise-feedback','Starting camera. Show both shoulders and wrists.');await app.startCamera();if(!app.state.running){exercise=false;app.state.exerciseActive=false;set('exercise-feedback','Camera unavailable. Check permissions from Live Monitor.');}});listen('exercise-stop',()=>{exercise=false;app.state.exerciseActive=false;app.stopCamera();$('exercise-preview').getContext('2d').clearRect(0,0,$('exercise-preview').width,$('exercise-preview').height);set('exercise-feedback',`Completed ${arms.reps} repetitions. Move at a comfortable pace.`);});
- // Simulator uses independent instances of the same measurement, filtering, classification, alert and statistics engines.
- const demo={timer:null,scenario:'good',t:0,stats:new SessionStats(),tracker:new BehaviorTracker(),classifier:new PostureClassifier(),filter:new MeasurementFilter(),alerts:new AlertManager({delaySec:2})};
- function demoMeasure(input){const {world,norm}=makeBody({yaw:45,...input}),vis=assessVisibility(norm),frame=bodyFrame(world),m=computeMeasurements(world,vis,frame,45);return {m,norm};}
- const baseline=selectDisplayed(demoMeasure({}).m.all,true);
- function demoStep(){demo.t+=100;const scenarios={good:{},neck:{neckForward:30},lean:{side:28},forward:{forward:32}},m=demoMeasure(scenarios[demo.scenario]||{}).m;const measured=selectDisplayed(demo.filter.apply(m.all,demo.t/1000),true);const rows=Object.entries(measured).map(([key,x])=>({key,delta:x.value-baseline[key].value,usable:x.value!=null&&baseline[key].value!=null&&x.conf>=CONFIG.CONF.use}));const r=demo.classifier.update(rows.filter(x=>x.usable),15),a=demo.alerts.update(r.status==='INCORRECT',true,demo.t);if(a.justFired)demo.stats.addAlert();demo.stats.tick(demo.t,r.status);demo.tracker.update(demo.t,r.status,r.issues,a.justFired,demo.t);set('demo-status',r.status);set('demo-score',pct(quality(demo.stats.snapshot())));set('demo-alerts',demo.stats.alerts);set('demo-duration',fmtDuration(demo.t));set('demo-instruction',r.issues[0]?.text[1]||'Within baseline range');set('demo-delay',a.state==='COUNTDOWN'?`Alert in ${(a.remainingMs/1000).toFixed(1)} s`:a.state==='ALERT'?'Sustained deviation: alert triggered':'No active alert');drawTwin($('demo-twin'),rows,demo.scenario!=='lean');timeline($('demo-events'),demo.tracker.snapshot().events);chart($('demo-plot'),demo.tracker.samples);const el=$('demo-measurements');el.replaceChildren();for(const x of rows)el.append(node('div',`${DEVIATIONS[x.key]}: ${x.usable?x.delta.toFixed(1)+'°':'N/A'}`,'event-row'));}
- for(const b of doc.querySelectorAll('[data-scenario]'))b.addEventListener('click',()=>{demo.scenario=b.dataset.scenario;for(const x of doc.querySelectorAll('[data-scenario]'))x.classList.toggle('chosen',x===b);if(!demo.timer){demo.timer=win.setInterval(demoStep,100);set('demo-start','Pause simulation');}});
- listen('demo-start',()=>{if(demo.timer){win.clearInterval(demo.timer);demo.timer=null;set('demo-start','Resume simulation');}else{demo.timer=win.setInterval(demoStep,100);set('demo-start','Pause simulation');}});
- listen('demo-reset',()=>{win.clearInterval(demo.timer);demo.timer=null;demo.t=0;demo.scenario='good';demo.stats.reset();demo.tracker.reset();demo.filter.reset();demo.classifier.reset();demo.alerts.reset();for(const id of ['demo-score','demo-status','demo-duration','demo-alerts'])set(id,'—');$('demo-events').replaceChildren();$('demo-measurements').replaceChildren();$('demo-plot').setAttribute('points','');drawTwin($('demo-twin'),[]);set('demo-delay','Choose a scenario');set('demo-start','Start simulation');});
- const sampleHistory=[{goodMs:900000,warningMs:200000,badMs:400000,firstAlertMs:840000,deviations:{neckForward:300000,side:100000}},{goodMs:1200000,warningMs:200000,badMs:400000,firstAlertMs:1020000,deviations:{neckForward:350000,side:50000}},{goodMs:1800000,warningMs:120000,badMs:180000,firstAlertMs:960000,deviations:{neckForward:160000,side:20000}},{goodMs:2000000,warningMs:100000,badMs:100000,firstAlertMs:1080000,deviations:{neckForward:80000,side:20000}}];
- let fixtureLoaded=false;listen('demo-history',()=>{fixtureLoaded=true;const a=analyze(sampleHistory);set('demo-history-summary',`SIMULATED: ${sampleHistory.length} example sessions · weighted quality ${pct(a.score)} · median first alert ${fmtDuration(a.median)} · preventive reminder at ${fmtDuration(a.predictAt)}. Illustrates the heuristic; not real user measurements.`);bars($('demo-history-bars'),a.ranked);});
- listen('demo-export',()=>download('SIMULATED-posturevision.json',JSON.stringify({simulated:true,stats:demo.stats.snapshot(),behavior:demo.tracker.snapshot(),exampleHistory:fixtureLoaded?sampleHistory:[]},null,2),'application/json'));
  function refresh(){const s=app.session.snapshot(),b=app.behavior.snapshot();set('live-score',pct(quality(s)));set('rolling-score',pct(b.rolling));set('live-response',seconds(analyze([{...s,...b}]).avg));set('live-streak',fmtDuration(b.bestStreak));chart($('live-plot'),app.behavior.samples);$('fallback-twin').hidden=$('model-load').classList.contains('hidden');if(!$('fallback-twin').hidden)paintUpperAvatar($('fallback-twin'),app.state.reference ? app.state.latest?.rows||[] : [],avatarView,$('reference-toggle').checked);timeline($('live-events'),b.events);refreshHistory();const a=analyze(records());if(!s.monitoringMs)predictionSpoken=false;if(a.predictAt!=null&&app.state.running&&s.monitoringMs>=a.predictAt&&!predictionSpoken){predictionSpoken=true;set('live-preventive','Preventive reminder: your historical first-alert time is approaching. Consider a movement break.');}else if(!predictionSpoken)set('live-preventive',a.predictAt==null?'Preventive reminders require three sessions with sustained alerts.':`Historical reminder scheduled at ${fmtDuration(a.predictAt)} of monitoring.`);$('live-preventive-top').hidden=!predictionSpoken;set('live-preventive-top',$('live-preventive').textContent);
- if(exercise){const canvas=$('exercise-preview'),video=$('camera-video');if(video.readyState>=2&&video.videoWidth){const ctx=canvas.getContext('2d');ctx.save();ctx.translate(canvas.width,0);ctx.scale(-1,1);ctx.drawImage(video,0,0,canvas.width,canvas.height);ctx.restore();}if(!app.state.running&&!app.state.starting){exercise=false;app.state.exerciseActive=false;set('exercise-feedback','Camera stopped.');}else if(app.state.latestLandmarks&&performance.now()-app.state.latestFrameAt<1000){set('exercise-feedback',arms.update(app.state.latestLandmarks,performance.now()));set('exercise-reps',arms.reps);}else set('exercise-feedback','Waiting for visible shoulders and wrists.');}
- set('diag-camera',app.state.running?'Connected':'Off');set('diag-model',$('model-load').classList.contains('hidden')?'3D ready':'Local upper-body illustration');set('diag-tracking',app.state.latest?`${Math.round(app.state.latest.confidence*100)}% landmark visibility`:'Not tracking');set('diag-baseline',app.state.reference?new Date(app.state.reference.savedAt).toLocaleString():'Not calibrated');set('diag-storage',`${workspace.records().length} stored sessions · browser local storage`);set('diag-resolution',`${$('camera-video').videoWidth||0} × ${$('camera-video').videoHeight||0}`);}
- // Keep the simulator and exercise from silently running after navigation.
- doc.addEventListener('click',e=>{const dest=e.target.closest('[data-view],[data-go]');if(!dest)return;const v=dest.dataset.view||dest.dataset.go;if(v!=='demo'&&demo.timer){win.clearInterval(demo.timer);demo.timer=null;set('demo-start','Resume simulation');}if(v!=='exercise'&&exercise)$('exercise-stop').click();});
+ }
  refresh();win.setInterval(refresh,300);
 }
 
@@ -389,8 +359,6 @@ function createApp(deps = {}) {
     S.lastFrameT = t;
 
     const lm = result?.landmarks, world = result?.worldLandmarks;
-    S.latestLandmarks = lm || null; S.latestFrameAt = t;
-    if(S.exerciseActive){if(lm)overlay.draw(lm, video);else overlay.clear(); session.pause(); behavior.interrupt(); return;}
     if (!lm || !world) { overlay.clear(); handleLost(t, 'NO PERSON DETECTED'); return; }
     const vis = assessVisibility(lm);
     overlay.draw(lm, video);
@@ -532,7 +500,7 @@ function createApp(deps = {}) {
   }
 
   function stopCamera(message, isError = false) {
-    S.startGeneration++; S.running = false; S.latest = null; S.latestLandmarks = null; S.exerciseActive = false;
+    S.startGeneration++; S.running = false; S.latest = null;
     if (S.raf) cancel(S.raf); S.raf = null;
     calibrator.cancel(); dashboard.setCalibrationProgress(0);
     camera.stop(); overlay.clear();
@@ -582,7 +550,7 @@ function createApp(deps = {}) {
     dashboard.describeAudioState(audio.state);
     audio.installAutoUnlock?.(doc);
     win.addEventListener?.('beforeunload', () => { camera.stop(); detector.close(); });
-    doc.addEventListener?.('visibilitychange',()=>{if(doc.hidden){resetTemporal();session.pause();S.latest=null;S.latestLandmarks=null;}});
+    doc.addEventListener?.('visibilitychange',()=>{if(doc.hidden){resetTemporal();session.pause();S.latest=null;}});
     try {
       const loader = deps.loadModel || (() => import('./model3d.js'));
       let timeout;
@@ -1143,58 +1111,6 @@ class Dashboard {
 
 Object.assign(exports, {ELEMENT_IDS, fmtSigned, fmtDuration, Dashboard});
 };
-factories['demo-body.js']=function(exports){
-/**
- * DEMO-ONLY helper. Builds a synthetic 33-landmark skeleton with KNOWN angles so the measurement
- * engine can be verified. Used exclusively by the labelled simulator.
- *
- * Person axes in MediaPipe world coords (x right, y down, z away from camera):
- *   yaw psi (0 = facing camera):  r = ( cos psi, 0, -sin psi )   up = (0,-1,0)   f = r x up
- */
-const d2r = (d) => (d * Math.PI) / 180;
-const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
-const mul = (a, s) => ({ x: a.x * s, y: a.y * s, z: a.z * s });
-
-function makeBody({
-  yaw = 0, forward = 0, side = 0, neckForward = 0, neckRoll = 0, shoulderRoll = 0,
-  hipsVisible = true, earVis = [0.99, 0.99], vis = 0.99,
-} = {}) {
-  const r = { x: Math.cos(d2r(yaw)), y: 0, z: -Math.sin(d2r(yaw)) };
-  const u = { x: 0, y: -1, z: 0 };
-  const f = { x: -Math.sin(d2r(yaw)), y: 0, z: -Math.cos(d2r(yaw)) };
-
-  // torso vector with exact forward / side angles
-  let t = add(add(mul(f, Math.tan(d2r(forward))), mul(r, -Math.tan(d2r(side)))), u);
-  const len = Math.hypot(t.x, t.y, t.z); t = mul(t, 0.5 / len);
-
-  const hipMid = { x: 0, y: 0, z: 0 };
-  const sMid = add(hipMid, t);
-  const sAxis = add(mul(r, Math.cos(d2r(shoulderRoll))), mul(u, Math.sin(d2r(shoulderRoll))));
-  const L = add(sMid, mul(sAxis, 0.19)), R = add(sMid, mul(sAxis, -0.19));
-
-  // head: shoulder-centre -> ear-centre vector with the requested forward angle
-  let h = add(mul(f, Math.tan(d2r(neckForward))), u);
-  h = mul(h, 0.22 / Math.hypot(h.x, h.y, h.z));
-  const earMid = add(sMid, h);
-  const eAxis = add(mul(r, Math.cos(d2r(neckRoll))), mul(u, Math.sin(d2r(neckRoll))));
-  const Le = add(earMid, mul(eAxis, 0.075)), Re = add(earMid, mul(eAxis, -0.075));
-  const nose = add(add(earMid, mul(f, 0.1)), { x: 0, y: 0.03, z: 0 });
-
-  const world = Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0 }));
-  world[0] = nose; world[7] = Le; world[8] = Re; world[11] = L; world[12] = R;
-  world[23] = add(hipMid, mul(r, 0.1)); world[24] = add(hipMid, mul(r, -0.1));
-
-  // Normalised (image) landmarks: only visibility and in-frame position matter for the logic.
-  const norm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: vis }));
-  const ndc = (p) => ({ x: 0.5 + p.x * 1.0, y: 0.9 + p.y * 0.9 }); // world y is DOWN
-  [0, 7, 8, 11, 12, 23, 24].forEach((i) => { Object.assign(norm[i], ndc(world[i])); });
-  norm[7].visibility = earVis[0]; norm[8].visibility = earVis[1];
-  if (!hipsVisible) { norm[23].y = 1.3; norm[24].y = 1.3; norm[23].visibility = 0.1; norm[24].visibility = 0.1; }
-  return { world, norm };
-}
-
-Object.assign(exports, {makeBody});
-};
 factories['filters.js']=function(exports){
 /**
  * filters.js - One-Euro filter.
@@ -1312,12 +1228,8 @@ function analyze(records){
  const ranked=Object.entries(dev).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
  return {score:quality(sums),ranked,events,avg,corrected:corrected.length,success:events.length?100*corrected.length/events.length:null,firstCount:first.length,median,predictAt:first.length>=3?Math.max(0,median-120000):null,hours:Object.fromEntries(Object.entries(hours).map(([h,v])=>[h,quality(v)]))};
 }
-class ArmCounter {
- constructor(){this.reset();} reset(){this.reps=0;this.phase='lower';this.since=null;}
- update(lm,t){const p=[11,12,15,16].map(i=>lm?.[i]);if(p.some(x=>!x||!Number.isFinite(x.visibility)||x.visibility<.6||x.x<0||x.x>1||x.y<0||x.y>1)){this.since=null;return 'Show shoulders and both wrists';}const [ls,rs,lw,rw]=p;const raised=lw.y<ls.y-.035&&rw.y<rs.y-.035,lowered=lw.y>ls.y+.07&&rw.y>rs.y+.07;const match=this.phase==='lower'?raised:lowered;if(!match){this.since=null;return this.phase==='lower'?'Raise both hands to a comfortable height above shoulders':'Lower both hands';}this.since??=t;if(t-this.since>=300){this.since=null;if(this.phase==='lower')this.phase='raise';else{this.phase='lower';this.reps++;}}return this.phase==='lower'?'Raise both hands':'Lower both hands';}
-}
 
-Object.assign(exports, {DEVIATIONS, quality, BehaviorTracker, analyze, ArmCounter});
+Object.assign(exports, {DEVIATIONS, quality, BehaviorTracker, analyze});
 };
 factories['landmarks.js']=function(exports){
 /**
@@ -1677,19 +1589,17 @@ function initWorkspace(app, doc = document, win = window) {
   const $ = id => doc.getElementById(id);
   const listen = (id, event, fn) => $(id).addEventListener(event, fn);
   const set = (id, value) => { $(id).textContent = value; };
-  const labels = {live:'Monitor',history:'Session history',coach:'Posture tips',settings:'Settings',overview:'Project overview',assessment:'Desk setup checklist',exercise:'Movement counter',demo:'Practice demo',technical:'Diagnostics'};
+  const labels = {live:'Monitor',history:'Session history',settings:'Settings'};
   let view = 'live';
   function navigate(next, updateHash = true) {
-    if (!Object.hasOwn(labels, next)) next = 'live';
+    if (!Object.hasOwn(labels, next)) { next = 'live'; updateHash = true; }
     view = next;
     for (const key of Object.keys(labels)) $(`view-${key}`).hidden = key !== next;
     for (const b of doc.querySelectorAll('[data-view]')) { const active = b.dataset.view===next; b.classList.toggle('active',active); b.setAttribute('aria-current',active?'page':'false'); }
     set('page-title',labels[next]);
-    $('extra-tools').open = !['live','history','settings'].includes(next);
     if (updateHash && win.location.hash !== `#${next}`) { try { win.history.replaceState(null,'',`#${next}`); } catch { /* navigation works even with restricted history */ } }
     win.scrollTo(0,0);
     if (next==='history') renderHistory();
-    if (next==='coach') refresh();
     win.requestAnimationFrame(()=>win.dispatchEvent(new Event('resize')));
   }
   let storage;
@@ -1705,7 +1615,7 @@ function initWorkspace(app, doc = document, win = window) {
     for (const id of ['download-csv','print-report','clear-history']) $(id).disabled=!records.length;
     const body=$('history-body');body.replaceChildren();
     for(const r of records){const row=node('tr');for(const v of [new Date(r.endedAt).toLocaleString(),fmtDuration(r.monitoringMs),fmtDuration(r.goodMs),fmtDuration(r.warningMs),fmtDuration(r.badMs),pct(quality(r)),r.alerts])row.append(node('td',v));
-      const td=node('td'),details=node('button','Details','button button-quiet'),button=node('button','Delete','button button-quiet');details.type='button';details.addEventListener('click',()=>{const dialog=$('session-detail');$('session-detail-title').textContent=`Session · ${new Date(r.endedAt).toLocaleString()}`;const list=$('session-detail-body');list.replaceChildren();for(const text of [`Quality: ${pct(quality(r))}`,`Tracking lost: ${fmtDuration(r.lostMs)}`,`Uncalibrated: ${fmtDuration(r.uncalibratedMs)}`,`Best good streak: ${fmtDuration(r.bestStreak)}`,`Completed movement breaks: ${r.breaks||0}`,...(r.events||[]).map(e=>`${fmtDuration(e.alertMs)} · ${e.key} · ${e.outcome}${e.responseMs==null?'':` · ${(e.responseMs/1000).toFixed(1)} s`}`)])list.append(node('p',text,'event-row'));dialog.showModal();});td.append(details);button.type='button';button.setAttribute('aria-label',`Delete session from ${new Date(r.endedAt).toLocaleString()}`);button.addEventListener('click',()=>{if(win.confirm('Delete this saved session?')&&persist(records.filter(x=>x.id!==r.id)))renderHistory();});td.append(button);row.append(td);body.append(row);}
+      const td=node('td'),details=node('button','Details','button button-quiet'),button=node('button','Delete','button button-quiet');details.type='button';details.addEventListener('click',()=>{const dialog=$('session-detail');$('session-detail-title').textContent=`Session · ${new Date(r.endedAt).toLocaleString()}`;const list=$('session-detail-body');list.replaceChildren();for(const text of [`Quality: ${pct(quality(r))}`,`Tracking lost: ${fmtDuration(r.lostMs)}`,`Uncalibrated: ${fmtDuration(r.uncalibratedMs)}`,`Best good streak: ${fmtDuration(r.bestStreak)}`,...(r.events||[]).map(e=>`${fmtDuration(e.alertMs)} · ${e.key} · ${e.outcome}${e.responseMs==null?'':` · ${(e.responseMs/1000).toFixed(1)} s`}`)])list.append(node('p',text,'event-row'));dialog.showModal();});td.append(details);button.type='button';button.setAttribute('aria-label',`Delete session from ${new Date(r.endedAt).toLocaleString()}`);button.addEventListener('click',()=>{if(win.confirm('Delete this saved session?')&&persist(records.filter(x=>x.id!==r.id)))renderHistory();});td.append(button);row.append(td);body.append(row);}
     const chart=$('trend-chart');chart.replaceChildren();
     if(!records.length){chart.append(node('div','Your chart will appear here after your first saved session.','empty-state'));return;}
     for(const r of records.slice(0,7).reverse()){const col=node('div',undefined,'trend-col'),wrap=node('div',undefined,'trend-bar-wrap'),bar=node('div',undefined,'trend-bar');bar.style.height=`${quality(r)??0}%`;wrap.append(bar);col.append(node('strong',pct(quality(r))),wrap,node('span',new Date(r.endedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'})));col.title=`${new Date(r.endedAt).toLocaleString()}: ${pct(quality(r))}`;chart.append(col);}
@@ -1738,19 +1648,9 @@ function initWorkspace(app, doc = document, win = window) {
   listen('voice-toggle','change',()=>{putPref('voice',$('voice-toggle').checked?'1':'0');if(!$('voice-toggle').checked)speech?.cancel();});
   let lastAlerts=0;
   function speak(text){if(speech&&$('voice-toggle').checked&&typeof win.SpeechSynthesisUtterance==='function'){speech.cancel();speech.speak(new win.SpeechSynthesisUtterance(text));}}
-  let deadline=0,remaining=25*60*1000,breakDue=false;
-  listen('break-complete','click',()=>{if(!breakDue){set('break-message','Start a reminder first; completion is available when the timer ends.');return;}breakDue=false;app.behavior.breaks++;$('break-complete').disabled=true;set('break-message','Movement break marked complete (self-reported).');});
-  function timerDuration(){return Math.min(120,Math.max(1,Number($('break-minutes').value)||25))*60000;}
-  function renderTimer(){set('break-clock',fmtDuration(Math.ceil(remaining/1000)*1000));}
-  listen('break-minutes','change',()=>{const ms=timerDuration();$('break-minutes').value=ms/60000;if(!deadline){remaining=ms;renderTimer();}});
-  listen('break-start','click',()=>{if(deadline){remaining=Math.max(0,deadline-Date.now());deadline=0;set('break-start','Resume timer');set('break-message','Timer paused.');}else{if(remaining<=0)remaining=timerDuration();deadline=Date.now()+remaining;set('break-start','Pause timer');set('break-message','Reminder running. Keep this page open.');}renderTimer();});
-  listen('break-reset','click',()=>{deadline=0;remaining=timerDuration();set('break-start','Start timer');set('break-message','Timer reset.');renderTimer();});
   function refresh(){
     const s=app.session.snapshot();$('save-session').disabled=s.goodMs+s.warningMs+s.badMs<=0; $('quick-stop').hidden=!app.state.running; $('live-calibrate').disabled=$('calibrate').disabled;
-    const title=$('status-title').textContent,detail=$('status-suggestion').textContent||$('status-description').textContent;
-    set('coach-title',title);set('coach-detail',detail);
     if(s.alerts>lastAlerts)speak($('status-suggestion').textContent||'Check your sitting posture.');lastAlerts=s.alerts;
-    if(deadline){remaining=Math.max(0,deadline-Date.now());renderTimer();if(!remaining){deadline=0;set('break-start','Start timer');breakDue=true;$('break-complete').disabled=false;set('break-message','Time for a movement break. Stand or change position if comfortable.');speak('Time for a movement break.');app.audio.testBeep().catch(()=>{});}}
   }
   renderHistory();navigate(win.location.hash.slice(1)||'live',false);refresh();win.setInterval(refresh,500);
   return {navigate,records:()=>records,refresh:renderHistory};

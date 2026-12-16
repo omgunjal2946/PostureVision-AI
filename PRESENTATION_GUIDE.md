@@ -12,7 +12,7 @@ Suggested title: PostureVision AI — Intelligent Ergonomic Monitoring, Behavior
 5. AI pipeline: MediaPipe landmarks → angles → filter → calibrated deviations → classifier.
 6. Digital twin and live monitoring.
 7. Behavioral analysis: correction episodes and weighted score.
-8. Preventive median heuristic and data-driven coach.
+8. Preventive median heuristic and contextual live feedback.
 9. Local privacy, history and reports.
 10. Testing results, live demo, limitations and future scope.
 
@@ -25,6 +25,6 @@ The AI estimates landmarks; geometry calculates body inclinations relative to th
 ## Before entering the exam room
 - Extract and run the ZIP in a fresh folder. Confirm all navigation works and Workspace ready appears.
 - Test real camera permissions, actual MediaPipe download, 3D rendering, calibration, sound and stopping camera on your own PC. Test with internet off only after the optional offline asset setup is verified.
-- Keep offline demo ready. Clearly label it when used.
+- Keep a genuine saved session and screenshots of a previously verified live run available if the camera fails.
 - Save at least one real session if practical. Do not fabricate or merge historical results.
 - Read FEATURE_STATUS.md and VIVA_QUESTIONS.md. Avoid claiming unimplemented backend, trained ML or clinical accuracy.

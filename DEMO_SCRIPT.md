@@ -1,14 +1,13 @@
-# Examiner demo (8–10 minutes)
+# Examiner presentation (8–10 minutes)
 
-1. Open Overview and explain the target audience: students and computer users. State the problem: awareness of repeated posture deviation and response to reminders, not diagnosis.
-2. Show Monitor. Explain camera privacy and the calibrated reference. Start camera, grant permission, wait for model readiness. Save reference posture beside the camera while sitting comfortably.
-3. Demonstrate a comfortable brief forward neck/torso deviation. Observe angles, confidence and classification. Wait for sustained alert, then return to the baseline. Show the correction-event timeline and rolling score. Stop if uncomfortable; do not force exaggerated movement.
-4. Demonstrate digital twin view presets and reference overlay. If WebGL is unavailable, explain the local upper-body illustration.
-5. Save session, open Analytics. Show actual session, duration breakdown, weighted quality, event timeline, details and report print. The prediction panel may correctly say insufficient evidence.
-6. Open Examiner Demo. Explicitly say this is synthetic. Start Baseline, switch Forward neck, wait 2 seconds plus filtering time, then return Baseline. The real classifier and alert state machine execute on generated landmarks. Show measured response. Load example history to demonstrate the median rule. Real records remain separate.
-7. Open coach, ask about common deviation or score. Explain the rule-based engine is offline and data-aware. Show assessment checklist and arm-raise counter if camera works. Finish exercise to release camera.
-8. Open diagnostics. Explain software layers, model limits and tests. Export a report or JSON if asked. Close with next steps: physical validation, database authentication and optional trained prediction.
+1. Open Monitor and explain local webcam processing and the personal reference.
+2. Start the camera, grant permission, wait for the pose model and save a comfortable reference posture beside the video.
+3. Briefly move your head forward or tilt your shoulders; show the measured deviation and specific corrective feedback. Return to your reference position.
+4. Show the clothed upper-body avatar, reliable-angle readings, alert timing, live score and correction timeline.
+5. Click Save & finish, then open Session history. Review the genuine saved results, period filters and CSV/JSON or printable report.
+6. Open Settings and explain alert sensitivity, delay, voice option and reference calibration.
+7. Explain the software architecture, confidence limits and automated tests. This is an ergonomic awareness prototype, not a clinical assessment.
 
 ## Fallback if webcam or internet fails
 
-Keep Python server running. Use the labelled Examiner demo, show real engine processing of synthetic coordinates, sample history and separate exports. Never imply simulated values are measurements of the examiner. Show the tested UI and source modules. Do not disable Windows security.
+Keep previously saved genuine measurements available. Use the source diagrams and test results to explain the pipeline. Automated synthetic tests are development evidence, not real measurements. Do not disable Windows security or fabricate session records.

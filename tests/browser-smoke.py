@@ -20,14 +20,13 @@ with sync_playwright() as p:
     print('PASS startup')
     assert page.locator('#view-live').is_visible()
     assert not page.locator('html').evaluate("e=>e.classList.contains('dark')")
-    assert not page.locator('#extra-tools').evaluate('e=>e.open')
+    assert page.locator('[data-view]').count() == 3
+    assert page.locator('#extra-tools,.sidebar-bottom').count() == 0
     assert page.locator('#camera-stage').is_visible() and page.locator('#save-session').is_visible()
     print('PASS white monitor-first layout and nearby save')
     def navigate(view):
-        if view not in ('live','history','settings') and not page.locator('#extra-tools').evaluate('e=>e.open'):
-            page.locator('#extra-tools summary').click()
         page.locator(f'[data-view="{view}"]').click()
-    for view in ('history','coach','settings','live'):
+    for view in ('history','settings','live'):
         navigate(view)
         assert page.locator(f'#view-{view}').is_visible()
         assert page.locator('.view:visible').count()==1
@@ -35,7 +34,6 @@ with sync_playwright() as p:
     page.locator('#view-live [data-go="settings"]').click();assert page.locator('#view-settings').is_visible();print('PASS calibration navigation')
     assert not page.locator('html').evaluate("e=>e.classList.contains('dark')");print('PASS white theme in settings')
     page.locator('#threshold').evaluate("e=>{e.value='20';e.dispatchEvent(new Event('input'))}");assert page.locator('#threshold-value').inner_text()=='20°';print('PASS threshold')
-    navigate('coach');page.locator('#break-minutes').fill('1');page.locator('#break-minutes').press('Tab');page.locator('#break-start').click();assert page.locator('#break-start').inner_text()=='Pause timer';page.locator('#break-start').click();assert page.locator('#break-start').inner_text()=='Resume timer';page.locator('#break-reset').click();assert page.locator('#break-clock').inner_text()=='01:00';print('PASS break timer')
     # Test save/export/delete using deliberately injected test measurements only.
     page.locator('[data-view="live"]').click();page.evaluate("postureVision.session.tick(0,'GOOD');postureVision.session.tick(200,'GOOD')");page.wait_for_function("!document.querySelector('#save-session').disabled");page.locator('#save-session').click();assert 'successfully' in page.locator('#save-message').inner_text();page.locator('[data-view="history"]').click();assert page.locator('#history-count').inner_text()=='1';print('PASS session save')
     with page.expect_download() as dl: page.locator('#download-csv').click()
