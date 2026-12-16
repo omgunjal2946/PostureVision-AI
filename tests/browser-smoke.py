@@ -23,7 +23,9 @@ with sync_playwright() as p:
     assert page.locator('[data-view]').count() == 3
     assert page.locator('#extra-tools,.sidebar-bottom').count() == 0
     assert page.locator('#camera-stage').is_visible() and page.locator('#save-session').is_visible()
-    print('PASS white monitor-first layout and nearby save')
+    assert page.locator('#framing-guide').is_visible()
+    assert page.locator('#framing-title').inner_text()=='Camera positioning guide'
+    print('PASS white monitor-first layout, nearby save and camera guide')
     def navigate(view):
         page.locator(f'[data-view="{view}"]').click()
     for view in ('history','settings','live'):
@@ -40,6 +42,6 @@ with sync_playwright() as p:
     assert dl.value.suggested_filename=='posturevision-sessions.csv';print('PASS CSV export')
     page.locator('#clear-history').click();assert page.locator('#history-count').inner_text()=='0';print('PASS clear history')
     # No physical webcam; verify visible permission-error handling instead.
-    page.locator('[data-view="live"]').click();page.evaluate("Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:()=>Promise.reject(new DOMException('test denial','NotAllowedError'))}})");page.locator('#start-camera').click();page.wait_for_function("document.querySelector('#status-title').textContent==='CAMERA PROBLEM'");assert 'permission was denied' in page.locator('#camera-help').inner_text();print('PASS camera click / denied permission')
+    page.locator('[data-view="live"]').click();page.evaluate("Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:()=>Promise.reject(new DOMException('test denial','NotAllowedError'))}})");page.locator('#start-camera').click();page.wait_for_function("document.querySelector('#status-title').textContent==='CAMERA PROBLEM'");assert 'permission was denied' in page.locator('#camera-help').inner_text();assert page.locator('#framing-title').inner_text()=='Framing unavailable';print('PASS camera click / denied permission')
     assert not errors,errors
     print('PASS no uncaught browser errors');b.close()

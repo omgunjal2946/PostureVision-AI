@@ -38,3 +38,17 @@ html{color-scheme:light}
 @media(max-width:1100px){.main{padding:0 18px}.workspace{grid-template-columns:190px minmax(0,1fr)}.monitor-grid{gap:12px}.panel{padding:14px}.model-stage,.camera-stage{height:275px}.monitor-grid .section-copy{min-height:54px}}
 @media(max-width:850px){.workspace{display:block}.sidebar{position:relative;height:auto;padding:12px 16px;overflow:visible;border-right:0;border-bottom:1px solid var(--line)}.brand{margin:0 0 10px}.sidebar nav{display:flex;flex-wrap:wrap;align-items:center;overflow:visible;gap:6px}.nav-item{width:auto;padding:8px 10px;min-height:38px}.extra-tools{margin:0;padding:0;border:0;position:relative}.extra-tools[open]{flex-basis:100%}.extra-tools .nav-item{width:100%}.sidebar-bottom{display:none}.topbar{height:auto;min-height:48px}.main{padding:0 16px}.monitor-grid{grid-template-columns:1fr}.monitor-grid .section-copy{min-height:0}.camera-stage,.model-stage{height:clamp(260px,55vw,360px)}.page-intro{margin-top:18px}.posture-guide{gap:5px 12px}.topbar #quick-stop{display:none!important}}
 @media(max-width:480px){.main{padding:0 12px}.sidebar{padding:10px 12px}.nav-item{font-size:12px;gap:6px}.nav-item svg{width:18px}.topbar-right{gap:4px}.startup-status{font-size:9px;max-width:90px}.camera-actions .button{font-size:11px;padding:8px}.live-metrics{grid-template-columns:repeat(2,1fr)}.posture-guide{font-size:11px}.posture-guide strong{width:100%}}
+
+/* Compact camera setup feedback. This is framing, not a posture score. */
+.framing-guide{margin-top:10px;padding:11px 12px;border:1px solid #dce5ec;border-radius:10px;background:#f8fafc;display:grid;gap:5px;color:#34485a}
+.framing-heading{display:flex;align-items:center;gap:7px;min-width:0}
+.framing-heading strong{font-size:12px;color:#192b3d;font-weight:700}
+.framing-indicator{width:8px;height:8px;background:#94a3b8;border-radius:50%;flex:none}
+.framing-label{margin-left:auto;color:#64748b;font-size:9px;letter-spacing:.08em;font-weight:650}
+.framing-guide[data-tone="good"]{background:#f0faf6;border-color:#bcdfd1}.framing-guide[data-tone="good"] .framing-indicator{background:#087f72}
+.framing-guide[data-tone="watch"]{background:#fff9ef;border-color:#f1dfbb}.framing-guide[data-tone="watch"] .framing-indicator{background:#d08a19}
+.framing-guide p{font-size:12px;line-height:1.45;margin:0;color:#536779}
+.framing-checks{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px}
+.framing-checks span{font-size:10px;padding:2px 7px;border:1px solid #dce5ec;border-radius:5px;background:#fff;color:#64748b}
+.framing-checks [data-check="pass"]{color:#087267;border-color:#c6e3d7;background:#f7fffb}
+.framing-checks [data-check="adjust"]{color:#8c5a12;border-color:#ebd3a4;background:#fffaf0}

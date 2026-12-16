@@ -1,3 +1,4 @@
+import { run as framing } from './framing.mjs';
 import { run as workspace } from './workspace.mjs';
 import { run as intelligence } from './intelligence.mjs';
 import { summary } from './harness.mjs';
@@ -18,6 +19,7 @@ await unit();
 await static_();
 await history();
 await intelligence();
+await framing();
 await workspace();
 await integration();
 await model();

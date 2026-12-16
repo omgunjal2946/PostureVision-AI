@@ -1,9 +1,10 @@
-# Feature status — 3.2
+# Feature status — 3.3
 
 | Feature | Status / verification |
 |---|---|
 | White three-page navigation | Implemented; static checks and navigation integration test passed |
 | Local startup independent of remote assets | Implemented; isolated Chromium tested with HTTPS requests blocked |
+| Live camera framing checks and visual guide brackets | Implemented; synthetic unit and desk-camera integration checks passed; real webcam and visual appearance not yet verified |
 | Original live MediaPipe inference, calibration, classifier, timed alerts | Retained; core math tests passed; physical camera/model loading requires local verification |
 | Clothed upper-body 3D avatar, front/profile/perspective, reference guide | Implemented source; real WebGL rendering not verified here |
 | Local Canvas upper-body illustration | Implemented; offline rendering retest pending; illustrative, not full 3D |
@@ -27,4 +28,4 @@
 
 No claims of medical diagnosis, exact 3D anatomical reconstruction, or clinical accuracy. Real-life accuracy is not measured by synthetic/unit tests.
 
-3.2 core, navigation and simulated desk-camera tests passed. Earlier browser checks refer to 3.0; Chromium was unavailable for a complete 3.2 rerun. See TEST_REPORT.md.
+3.3 core, framing, navigation and simulated desk-camera tests passed. Earlier browser checks refer to 3.0; Chromium was unavailable for a complete 3.3 rerun. See TEST_REPORT.md.

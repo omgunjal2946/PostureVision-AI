@@ -22,6 +22,7 @@ import { PoseDetector } from './poseDetector.js';
 import { SkeletonOverlay } from './overlay.js';
 import { BehaviorTracker } from './intelligence.js';
 import { Dashboard } from './dashboard.js';
+import { FramingTracker } from './framing.js';
 
 export function createApp(deps = {}) {
   const doc = deps.doc || document;
@@ -37,6 +38,7 @@ export function createApp(deps = {}) {
   const cancel = deps.cancelFrame || ((id) => win.cancelAnimationFrame(id));
 
   const orientation = new OrientationTracker();
+  const framing = new FramingTracker();
   const filter = new MeasurementFilter();
   const classifier = new PostureClassifier();
   const calibrator = new Calibrator();
@@ -70,6 +72,7 @@ export function createApp(deps = {}) {
   function resetTemporal() {
     filter.reset(); orientation.reset(); classifier.reset(); alerts.reset(); behavior.interrupt();
     S.lostSince = null; S.lastFrameT = null;
+    framing.reset();
   }
 
   function handleCalibration(res) {
@@ -113,9 +116,11 @@ export function createApp(deps = {}) {
     S.lastFrameT = t;
 
     const lm = result?.landmarks, world = result?.worldLandmarks;
-    if (!lm || !world) { overlay.clear(); handleLost(t, 'NO PERSON DETECTED'); return; }
+    const guide=framing.update(lm && world ? lm : null,t);
+    dashboard.renderFraming(guide);
+    overlay.draw(lm && world ? lm : null, video, '#62e4c5', guide);
+    if (!lm || !world) { handleLost(t, 'NO PERSON DETECTED'); return; }
     const vis = assessVisibility(lm);
-    overlay.draw(lm, video);
     dashboard.setConfidence(vis.trackingConfidence);
     if (!vis.shouldersOk) { handleLost(t, 'SHOULDERS NOT VISIBLE'); return; }
     const frame = bodyFrame(world);
@@ -210,7 +215,10 @@ export function createApp(deps = {}) {
   function loop() {
     if (!S.running) return;
     S.raf = request(loop);
-    if (!detector.ready || video.readyState < 2 || video.currentTime === S.lastVideoTime) return;
+    if (!detector.ready || video.readyState < 2 || video.currentTime === S.lastVideoTime) {
+      if (S.lastFrameT !== null && now()-S.lastFrameT > CONFIG.TRACKING.maxFrameGapMs) { dashboard.renderFraming(framing.reset('PAUSED')); overlay.clear(); }
+      return;
+    }
     S.lastVideoTime = video.currentTime;
     const t = now();
     if (t <= S.lastDetectT) return; // MediaPipe needs strictly increasing timestamps
@@ -231,6 +239,7 @@ export function createApp(deps = {}) {
     const generation=++S.startGeneration;
     audio.unlock(); // inside the click: this is what lets the later beep play
     dashboard.setStartButtonBusy(true);
+    dashboard.renderFraming(framing.reset('LOADING'));
     dashboard.setHelp('Requesting camera access…'); dashboard.setConnection('Connecting…', '#ffbd73');
     try {
       await camera.start();
@@ -242,7 +251,7 @@ export function createApp(deps = {}) {
       dashboard.setOverlayLabel('LOADING AI MODEL…');
       await detector.init((txt) => { dashboard.setHelp(txt); dashboard.setOverlayLabel(txt.toUpperCase()); });
       if (!S.running || generation!==S.startGeneration) return; // user pressed Stop while the model was loading
-      dashboard.setCalibrateBusy(false); resetTemporal(); session.pause(); S.lastVideoTime = -1; S.lastDetectT = 0; S.detectErrors = 0;
+      dashboard.setCalibrateBusy(false); resetTemporal(); dashboard.renderFraming(framing.reset()); session.pause(); S.lastVideoTime = -1; S.lastDetectT = 0; S.detectErrors = 0;
       dashboard.setHelp('AI is tracking your posture. Keep your head and shoulders visible.');
       dashboard.setStatus('IDLE', { title: 'DETECTING POSTURE', description: 'Looking for your body…' });
       loop();
@@ -260,6 +269,7 @@ export function createApp(deps = {}) {
     camera.stop(); overlay.clear();
     resetTemporal(); session.pause(); model?.setPosture({});
     dashboard.setCameraRunning(false);
+    dashboard.renderFraming(framing.reset(isError?'UNAVAILABLE':'OFF'));
     dashboard.renderNoReadings('Tracking required'); dashboard.renderRawPreviewEmpty();
     dashboard.renderAlert({ state: 'IDLE' }, alerts.delaySec); dashboard.renderSession(session.snapshot());
     dashboard.setCalibrationNote(S.reference ? 'Reference saved. Start the camera to continue.' : 'Start the camera to save a reference.');
@@ -302,9 +312,10 @@ export function createApp(deps = {}) {
     dashboard.renderAlert({ state: 'IDLE' }, alerts.delaySec); dashboard.renderSession(session.snapshot());
     dashboard.setStatus('IDLE', { description: 'Start the camera to analyse your posture.' });
     dashboard.describeAudioState(audio.state);
+    dashboard.renderFraming(framing.reset('OFF'));
     audio.installAutoUnlock?.(doc);
     win.addEventListener?.('beforeunload', () => { camera.stop(); detector.close(); });
-    doc.addEventListener?.('visibilitychange',()=>{if(doc.hidden){resetTemporal();session.pause();S.latest=null;}});
+    doc.addEventListener?.('visibilitychange',()=>{if(doc.hidden){resetTemporal();session.pause();S.latest=null;if(S.running){dashboard.renderFraming(framing.reset('PAUSED'));overlay.clear();}}});
     try {
       const loader = deps.loadModel || (() => import('./model3d.js'));
       let timeout;

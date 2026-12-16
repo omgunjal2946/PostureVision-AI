@@ -14,7 +14,7 @@ export async function run(){
       if(nodes.has(id))return nodes.get(id);
       const callbacks={};
       const classes=new Set();
-      const el={id,disabled:false,textContent:'',style:{},hidden:false,
+      const el={id,disabled:false,textContent:'',style:{},dataset:{},hidden:false,
         classList:{add(...s){s.forEach(x=>classes.add(x));},remove(...s){s.forEach(x=>classes.delete(x));},toggle(s,b){b?classes.add(s):classes.delete(s);},contains:s=>classes.has(s)},
         addEventListener(e,fn){(callbacks[e]??=[]).push(fn);},
         click(){if(!this.disabled)for(const fn of callbacks.click||[])fn({target:this});},
@@ -38,6 +38,8 @@ export async function run(){
       for(let i=0;i<ms;i+=33){t+=33;app.processFrame({landmarks:body.norm,worldLandmarks:body.world},t);}
     }
     feed(400);eq(element('status-title').textContent,'CALIBRATION NEEDED');
+    eq(element('framing-title').textContent,'Framing looks good');
+    eq(element('framing-guide').dataset.tone,'good');
     assert(!element('live-calibrate').disabled);
     element('live-calibrate').click();feed(1700);
     assert(reference,'reference saved from desk camera');
@@ -52,7 +54,13 @@ export async function run(){
     assert(element('status-suggestion').textContent.includes('level position'));
     feed(2500);
     eq(element('status-title').textContent,'GOOD POSTURE');
+    // The framing helper must recognize loss of tracking without inventing measurements.
+    for(let i=0;i<18;i++){t+=33;app.processFrame(null,t);}
+    eq(element('framing-title').textContent,'No person detected');
+    feed(600);eq(element('framing-title').textContent,'Framing looks good');
     app.stopCamera();
+    eq(element('framing-title').textContent,'Camera positioning guide');
+    eq(element('framing-head').dataset.check,'pending');
     eq(element('status-title').textContent,'CAMERA STOPPED');
     assert(element('live-calibrate').disabled);
   });

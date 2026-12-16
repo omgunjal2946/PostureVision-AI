@@ -1,3 +1,4 @@
+import { run as framing } from './framing.mjs';
 import { run as workspace } from './workspace.mjs';
 import { run as deskMonitor } from './desk-monitor.mjs';
 import { run as intelligence } from './intelligence.mjs';
@@ -9,6 +10,7 @@ await unit();
 await staticChecks();
 await history();
 await intelligence();
+await framing();
 await workspace();
 await deskMonitor();
 summary();

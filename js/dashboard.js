@@ -15,7 +15,7 @@ export const ELEMENT_IDS = [
   'reference-state', 'reference-forward', 'reference-side', 'reference-neck-forward', 'reference-neck-side',
   'posture-status', 'status-icon', 'status-title', 'status-description', 'status-suggestion',
   'threshold', 'threshold-value',
-  'camera-video', 'pose-canvas', 'camera-placeholder', 'pose-detection-label', 'camera-warning', 'view-mode',
+  'camera-video', 'pose-canvas', 'framing-guide', 'framing-title', 'framing-detail', 'framing-head', 'framing-shoulders', 'framing-center', 'camera-placeholder', 'pose-detection-label', 'camera-warning', 'view-mode',
   'orientation-label', 'yaw-value', 'tracking-confidence', 'start-camera', 'stop-camera', 'camera-help',
   'calibration-forward', 'calibration-side', 'calibration-neck-forward', 'calibration-neck-side',
   'calibration-progress', 'calibrate', 'live-calibrate', 'live-reference-state', 'live-calibration-progress', 'side-reading-label', 'clear-reference', 'calibration-state', 'calibration-note',
@@ -45,6 +45,21 @@ export class Dashboard {
   // ---------------- camera / connection ----------------
   setConnection(text, color) { this.el['camera-connection'].textContent = text; if (color) this.el['camera-dot'].style.background = color; }
   setHelp(text) { this.el['camera-help'].textContent = text; }
+  renderFraming(guide) {
+    const signature = [guide.code,guide.head,guide.shoulders,guide.centered].join('|');
+    if (signature === this.lastFraming) return;
+    this.lastFraming = signature;
+    this.el['framing-guide'].dataset.tone = guide.tone;
+    this.el['framing-title'].textContent = guide.title;
+    this.el['framing-detail'].textContent = guide.detail;
+    for (const [id,label,value] of [
+      ['framing-head','Head',guide.head],['framing-shoulders','Shoulders',guide.shoulders],['framing-center','Centered',guide.centered]
+    ]) {
+      const el=this.el[id];
+      el.dataset.check=value===null?'pending':value?'pass':'adjust';
+      el.textContent=label+': '+(value===null?'—':value?'✓':'adjust');
+    }
+  }
   setOverlayLabel(text) { this.el['pose-detection-label'].textContent = text; }
   setCameraRunning(running) {
     this.el['start-camera'].disabled = running; this.el['stop-camera'].disabled = !running;

@@ -268,6 +268,7 @@ const { PoseDetector } = requireModule('poseDetector.js');
 const { SkeletonOverlay } = requireModule('overlay.js');
 const { BehaviorTracker } = requireModule('intelligence.js');
 const { Dashboard } = requireModule('dashboard.js');
+const { FramingTracker } = requireModule('framing.js');
 
 function createApp(deps = {}) {
   const doc = deps.doc || document;
@@ -283,6 +284,7 @@ function createApp(deps = {}) {
   const cancel = deps.cancelFrame || ((id) => win.cancelAnimationFrame(id));
 
   const orientation = new OrientationTracker();
+  const framing = new FramingTracker();
   const filter = new MeasurementFilter();
   const classifier = new PostureClassifier();
   const calibrator = new Calibrator();
@@ -316,6 +318,7 @@ function createApp(deps = {}) {
   function resetTemporal() {
     filter.reset(); orientation.reset(); classifier.reset(); alerts.reset(); behavior.interrupt();
     S.lostSince = null; S.lastFrameT = null;
+    framing.reset();
   }
 
   function handleCalibration(res) {
@@ -359,9 +362,11 @@ function createApp(deps = {}) {
     S.lastFrameT = t;
 
     const lm = result?.landmarks, world = result?.worldLandmarks;
-    if (!lm || !world) { overlay.clear(); handleLost(t, 'NO PERSON DETECTED'); return; }
+    const guide=framing.update(lm && world ? lm : null,t);
+    dashboard.renderFraming(guide);
+    overlay.draw(lm && world ? lm : null, video, '#62e4c5', guide);
+    if (!lm || !world) { handleLost(t, 'NO PERSON DETECTED'); return; }
     const vis = assessVisibility(lm);
-    overlay.draw(lm, video);
     dashboard.setConfidence(vis.trackingConfidence);
     if (!vis.shouldersOk) { handleLost(t, 'SHOULDERS NOT VISIBLE'); return; }
     const frame = bodyFrame(world);
@@ -456,7 +461,10 @@ function createApp(deps = {}) {
   function loop() {
     if (!S.running) return;
     S.raf = request(loop);
-    if (!detector.ready || video.readyState < 2 || video.currentTime === S.lastVideoTime) return;
+    if (!detector.ready || video.readyState < 2 || video.currentTime === S.lastVideoTime) {
+      if (S.lastFrameT !== null && now()-S.lastFrameT > CONFIG.TRACKING.maxFrameGapMs) { dashboard.renderFraming(framing.reset('PAUSED')); overlay.clear(); }
+      return;
+    }
     S.lastVideoTime = video.currentTime;
     const t = now();
     if (t <= S.lastDetectT) return; // MediaPipe needs strictly increasing timestamps
@@ -477,6 +485,7 @@ function createApp(deps = {}) {
     const generation=++S.startGeneration;
     audio.unlock(); // inside the click: this is what lets the later beep play
     dashboard.setStartButtonBusy(true);
+    dashboard.renderFraming(framing.reset('LOADING'));
     dashboard.setHelp('Requesting camera access…'); dashboard.setConnection('Connecting…', '#ffbd73');
     try {
       await camera.start();
@@ -488,7 +497,7 @@ function createApp(deps = {}) {
       dashboard.setOverlayLabel('LOADING AI MODEL…');
       await detector.init((txt) => { dashboard.setHelp(txt); dashboard.setOverlayLabel(txt.toUpperCase()); });
       if (!S.running || generation!==S.startGeneration) return; // user pressed Stop while the model was loading
-      dashboard.setCalibrateBusy(false); resetTemporal(); session.pause(); S.lastVideoTime = -1; S.lastDetectT = 0; S.detectErrors = 0;
+      dashboard.setCalibrateBusy(false); resetTemporal(); dashboard.renderFraming(framing.reset()); session.pause(); S.lastVideoTime = -1; S.lastDetectT = 0; S.detectErrors = 0;
       dashboard.setHelp('AI is tracking your posture. Keep your head and shoulders visible.');
       dashboard.setStatus('IDLE', { title: 'DETECTING POSTURE', description: 'Looking for your body…' });
       loop();
@@ -506,6 +515,7 @@ function createApp(deps = {}) {
     camera.stop(); overlay.clear();
     resetTemporal(); session.pause(); model?.setPosture({});
     dashboard.setCameraRunning(false);
+    dashboard.renderFraming(framing.reset(isError?'UNAVAILABLE':'OFF'));
     dashboard.renderNoReadings('Tracking required'); dashboard.renderRawPreviewEmpty();
     dashboard.renderAlert({ state: 'IDLE' }, alerts.delaySec); dashboard.renderSession(session.snapshot());
     dashboard.setCalibrationNote(S.reference ? 'Reference saved. Start the camera to continue.' : 'Start the camera to save a reference.');
@@ -548,9 +558,10 @@ function createApp(deps = {}) {
     dashboard.renderAlert({ state: 'IDLE' }, alerts.delaySec); dashboard.renderSession(session.snapshot());
     dashboard.setStatus('IDLE', { description: 'Start the camera to analyse your posture.' });
     dashboard.describeAudioState(audio.state);
+    dashboard.renderFraming(framing.reset('OFF'));
     audio.installAutoUnlock?.(doc);
     win.addEventListener?.('beforeunload', () => { camera.stop(); detector.close(); });
-    doc.addEventListener?.('visibilitychange',()=>{if(doc.hidden){resetTemporal();session.pause();S.latest=null;}});
+    doc.addEventListener?.('visibilitychange',()=>{if(doc.hidden){resetTemporal();session.pause();S.latest=null;if(S.running){dashboard.renderFraming(framing.reset('PAUSED'));overlay.clear();}}});
     try {
       const loader = deps.loadModel || (() => import('./model3d.js'));
       let timeout;
@@ -938,7 +949,7 @@ const ELEMENT_IDS = [
   'reference-state', 'reference-forward', 'reference-side', 'reference-neck-forward', 'reference-neck-side',
   'posture-status', 'status-icon', 'status-title', 'status-description', 'status-suggestion',
   'threshold', 'threshold-value',
-  'camera-video', 'pose-canvas', 'camera-placeholder', 'pose-detection-label', 'camera-warning', 'view-mode',
+  'camera-video', 'pose-canvas', 'framing-guide', 'framing-title', 'framing-detail', 'framing-head', 'framing-shoulders', 'framing-center', 'camera-placeholder', 'pose-detection-label', 'camera-warning', 'view-mode',
   'orientation-label', 'yaw-value', 'tracking-confidence', 'start-camera', 'stop-camera', 'camera-help',
   'calibration-forward', 'calibration-side', 'calibration-neck-forward', 'calibration-neck-side',
   'calibration-progress', 'calibrate', 'live-calibrate', 'live-reference-state', 'live-calibration-progress', 'side-reading-label', 'clear-reference', 'calibration-state', 'calibration-note',
@@ -968,6 +979,21 @@ class Dashboard {
   // ---------------- camera / connection ----------------
   setConnection(text, color) { this.el['camera-connection'].textContent = text; if (color) this.el['camera-dot'].style.background = color; }
   setHelp(text) { this.el['camera-help'].textContent = text; }
+  renderFraming(guide) {
+    const signature = [guide.code,guide.head,guide.shoulders,guide.centered].join('|');
+    if (signature === this.lastFraming) return;
+    this.lastFraming = signature;
+    this.el['framing-guide'].dataset.tone = guide.tone;
+    this.el['framing-title'].textContent = guide.title;
+    this.el['framing-detail'].textContent = guide.detail;
+    for (const [id,label,value] of [
+      ['framing-head','Head',guide.head],['framing-shoulders','Shoulders',guide.shoulders],['framing-center','Centered',guide.centered]
+    ]) {
+      const el=this.el[id];
+      el.dataset.check=value===null?'pending':value?'pass':'adjust';
+      el.textContent=label+': '+(value===null?'—':value?'✓':'adjust');
+    }
+  }
   setOverlayLabel(text) { this.el['pose-detection-label'].textContent = text; }
   setCameraRunning(running) {
     this.el['start-camera'].disabled = running; this.el['stop-camera'].disabled = !running;
@@ -1158,6 +1184,101 @@ class MeasurementFilter {
 }
 
 Object.assign(exports, {OneEuroFilter, MeasurementFilter});
+};
+factories['framing.js']=function(exports){
+/**
+ * Camera framing is separate from posture classification. All checks use the
+ * image coordinates and visibility of head/shoulder landmarks already estimated
+ * by MediaPipe. No face images, real-world distance, or camera angle are inferred.
+ */
+const { LM, effectiveVisibility } = requireModule('landmarks.js');
+const { CONFIG } = requireModule('config.js');
+
+const FRAME_MARGIN = {x: 0.07, top: 0.12, bottom: 0.90};
+
+const instructions = {
+  OFF: ['idle', 'Camera positioning guide', 'Set the camera near face height, facing your desk. Start the camera to check your framing.'],
+  CHECKING: ['idle', 'Checking camera framing', 'Look ahead with your head and both shoulders visible.'],
+  LOADING: ['idle', 'Preparing camera guide', 'Wait for the pose model to finish loading.'],
+  PAUSED: ['idle', 'Framing check paused', 'Return to the monitor and wait for fresh camera frames.'],
+  NO_PERSON: ['watch', 'No person detected', 'Sit in front of the camera. Make sure your face is well lit and the lens is clear.'],
+  SHOULDERS: ['watch', 'Both shoulders needed', 'Move into the middle of the frame or sit a little farther back so both shoulders are visible.'],
+  HEAD: ['watch', 'Head not clearly visible', 'Look toward the camera, uncover your face, and adjust the camera so your head is fully in view.'],
+  HIGH: ['watch', 'Head near the top edge', 'Aim the camera slightly higher or move back to leave space above your head.'],
+  LOW: ['watch', 'Shoulders near the bottom edge', 'Aim the camera slightly lower or move back to fit your head and shoulders together.'],
+  TIGHT: ['watch', 'Framing too tight', 'Move back a little so both shoulders have space on either side.'],
+  CENTER: ['watch', 'Move toward the center', 'Shift yourself or the camera until your shoulders are centered in the preview.'],
+  SMALL: ['watch', 'Upper body appears small', 'Move the camera a little closer or sit closer while keeping your head and shoulders fully visible.'],
+  READY: ['good', 'Framing looks good', 'Head and shoulders are visible and centered. Keep the camera fixed while you save your reference posture.'],
+  UNAVAILABLE: ['idle', 'Framing unavailable', 'Check camera permission and model loading, then start the camera again.'],
+};
+
+function framingState(code, checks = {}) {
+  const [tone, title, detail] = instructions[code] || instructions.CHECKING;
+  return {code, tone, title, detail, head: checks.head ?? null, shoulders: checks.shoulders ?? null, centered: checks.centered ?? null};
+}
+
+function visible(point, threshold) {
+  return !!point && Number.isFinite(point.x) && Number.isFinite(point.y) &&
+    point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1 &&
+    effectiveVisibility(point) >= threshold;
+}
+
+/**
+ * Provides a qualitative framing recommendation, not a test of sitting posture.
+ * A diagonal view or a single visible ear is acceptable if the head is visible.
+ * Hips, legs, and torso depth are deliberately not used.
+ */
+function assessFraming(landmarks) {
+  if (!Array.isArray(landmarks) || landmarks.length < 13) return framingState('NO_PERSON');
+  const shoulders = [landmarks[LM.L_SHOULDER], landmarks[LM.R_SHOULDER]];
+  const shouldersOk = shoulders.every(p => visible(p, CONFIG.VIS.shoulder));
+  const ears = [landmarks[LM.L_EAR], landmarks[LM.R_EAR]].filter(p => visible(p, CONFIG.VIS.ear));
+  const nose = landmarks[LM.NOSE];
+  const noseOk = visible(nose, CONFIG.VIS.nose);
+  const headOk = ears.length >= 1 && (noseOk || ears.length === 2);
+  const head = [...ears, ...(noseOk ? [nose] : [])];
+  const center = shouldersOk ? (shoulders[0].x + shoulders[1].x) / 2 : null;
+  const centered = center == null ? null : Math.abs(center - .5) <= .17;
+  const checks = {head: headOk, shoulders: shouldersOk, centered};
+  if (!shouldersOk) return framingState('SHOULDERS', checks);
+  if (!headOk) return framingState('HEAD', checks);
+  const headTop = Math.min(...head.map(p => p.y));
+  const shoulderBottom = Math.max(...shoulders.map(p => p.y));
+  const shoulderWidth = Math.abs(shoulders[0].x - shoulders[1].x);
+  const shoulderLeft = Math.min(...shoulders.map(p => p.x));
+  const shoulderRight = Math.max(...shoulders.map(p => p.x));
+  if (headTop < FRAME_MARGIN.top) return framingState('HIGH', checks);
+  if (shoulderBottom > FRAME_MARGIN.bottom) return framingState('LOW', checks);
+  if (shoulderLeft < FRAME_MARGIN.x || shoulderRight > 1-FRAME_MARGIN.x || shoulderWidth > .8) return framingState('TIGHT', checks);
+  if (!centered) return framingState('CENTER', checks);
+  const headCenterY = head.reduce((sum,p)=>sum+p.y,0)/head.length;
+  const shoulderCenterY = (shoulders[0].y+shoulders[1].y)/2;
+  // Use vertical spread as well as shoulder width so a profile view is not
+  // mistaken for a small subject just because shoulder span is foreshortened.
+  if (shoulderWidth < .23 && shoulderCenterY-headCenterY < .10) return framingState('SMALL', checks);
+  return framingState('READY', checks);
+}
+
+/** Debounce guide changes to avoid flashing on one noisy landmark frame. */
+class FramingTracker {
+  constructor(dwellMs=350) { this.dwellMs=dwellMs; this.reset(); }
+  reset(code='CHECKING') { this.current=framingState(code); this.pending=null; this.since=null; return this.current; }
+  update(landmarks, t) {
+    const next = assessFraming(landmarks);
+    const signature = r => [r.code,r.head,r.shoulders,r.centered].join('|');
+    if (signature(next) === signature(this.current)) { this.pending=null; this.since=null; return this.current; }
+    if (this.pending == null || signature(this.pending)!==signature(next) || t < this.since) {
+      this.pending=next; this.since=t;
+    }
+    if (t-this.since >= this.dwellMs) {
+      this.current=next; this.pending=null; this.since=null;
+    }
+    return this.current;
+  }
+}
+
+Object.assign(exports, {FRAME_MARGIN, framingState, assessFraming, FramingTracker});
 };
 factories['history.js']=function(exports){
 // Local-only storage. No webcam images or video are persisted.
@@ -1371,15 +1492,29 @@ factories['overlay.js']=function(exports){
  * (selfie view), so drawing in raw image coordinates stays perfectly aligned.
  */
 const { SKELETON, effectiveVisibility } = requireModule('landmarks.js');
+const { FRAME_MARGIN } = requireModule('framing.js');
 
 class SkeletonOverlay {
   constructor(canvas) { this.canvas = canvas; this.ctx = canvas?.getContext?.('2d') || null; }
   clear() { if (this.ctx) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); }
-  draw(lm, video, color = '#62e4c5') {
+  draw(lm, video, color = '#62e4c5', guide = null) {
     const ctx = this.ctx; if (!ctx) return;
     const w = video.videoWidth, h = video.videoHeight; if (!w || !h) return;
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     ctx.clearRect(0, 0, w, h);
+    // Draw brackets in native video pixels, so they stay aligned with the
+    // actual video even when it is letterboxed or mirrored.
+    if (guide) {
+      const x=w*FRAME_MARGIN.x, r=w*(1-FRAME_MARGIN.x), y=h*FRAME_MARGIN.top, b=h*FRAME_MARGIN.bottom;
+      const len=Math.min(w,h)*.065;
+      ctx.save(); ctx.strokeStyle=guide.tone==='good'?'#62e4c5':guide.tone==='watch'?'#ffc96b':'#e5e7eb';
+      ctx.lineWidth=Math.max(2,w/220); ctx.lineCap='round';
+      for (const [px,py,dx,dy] of [[x,y,1,1],[r,y,-1,1],[x,b,1,-1],[r,b,-1,-1]]) {
+        ctx.beginPath();ctx.moveTo(px+dx*len,py);ctx.lineTo(px,py);ctx.lineTo(px,py+dy*len);ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (!lm) return;
     ctx.lineWidth = Math.max(2, w / 300); ctx.strokeStyle = color; ctx.fillStyle = '#f3fffb';
     const ok = (i) => effectiveVisibility(lm[i]) > 0.35;
     for (const [a, b] of SKELETON) {

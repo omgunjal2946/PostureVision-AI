@@ -1,4 +1,4 @@
-# PostureVision AI 3.2
+# PostureVision AI 3.3
 
 **Intelligent ergonomic monitoring, behavioral analytics and preventive wellness.** A local-first computer-vision academic prototype. Not a medical device, diagnostic system or validated clinical assessment.
 
@@ -9,7 +9,7 @@
 3. Run `python serve.py 8000` (or `py serve.py 8000`). No unsigned batch file, Node installation, MongoDB or account is needed for guest mode.
 4. Open **http://127.0.0.1:8000/** in Chrome or Edge. If port 8000 is busy, use `python serve.py 8001` and open the corresponding address. Stop previous server with Ctrl+C. If an earlier version is cached, press Ctrl+F5.
 5. Keep the server window open. Look for **Workspace ready** in the top bar.
-6. For live monitoring, connect to the internet, select Monitor, Start camera, allow access, and wait for the AI model. Use **Save reference posture** immediately below the camera (30 frames); keep a comfortable reference position. Then vary your position briefly, read the specific correction guidance above the camera and return toward the reference. **Save & finish** beside the camera stops monitoring and stores the classified session. Existing 3.1 reference and session history are preserved. To pause, stop the camera; start it again to resume the unsaved session.
+6. For live monitoring, connect to the internet, select Monitor, Start camera, allow access, and wait for the AI model. Wait for the camera positioning guide to show suitable framing, then use **Save reference posture** immediately below the camera (30 frames); keep a comfortable reference position. Then vary your position briefly, read the specific correction guidance above the camera and return toward the reference. **Save & finish** beside the camera stops monitoring and stores the classified session. Existing 3.1 reference and session history are preserved. To pause, stop the camera; start it again to resume the unsaved session.
 
 ## Preparing for an offline presentation
 
@@ -18,6 +18,7 @@ The application UI, local storage and statistical analysis work offline. **Real 
 ## What is included
 
 - White monitor-first workspace with exactly three pages: Monitor, Session history and Settings.
+- Live camera positioning guide: head and shoulder visibility, centering, approximate image size and edge clearance, with green/amber guide brackets drawn in video coordinates. The recommendation is separate from posture scoring and does not block calibration.
 - Existing MediaPipe Pose Landmarker (33 landmarks), camera orientation detection, calibrated torso/head angles, One-Euro smoothing, confidence filtering and timed alerts.
 - Clothed upper-body Three.js avatar (head, neck, shoulders and chest), reference guide and front/profile/perspective presets. A local shaded Canvas illustration works without Three.js or a network. Only reliable relative angles drive the avatar; it is not a reconstruction of the person.
 - Weighted session score and rolling 60-second score, deviation trace, correction episode timeline, good-posture streak, voice alerts.
@@ -27,7 +28,7 @@ The application UI, local storage and statistical analysis work offline. **Real 
 
 ## Desk camera limits
 
-A typical webcam need only see the head, neck, and shoulders. When hips are off-screen, hip-based torso angles show N/A rather than using the model's guessed hips. Shoulder-line tilt and reliable head measurements remain usable. Front-view forward-depth estimates are less reliable than a diagonal view. Feedback compares visible measurements with your personal reference, not a clinician-validated ideal. A reference must be saved before posture scores or corrective alerts.
+A typical webcam need only see the head, neck, and shoulders. The framing guide checks visible landmarks in the image: it cannot measure actual camera-to-person distance, camera height, lighting, or an entire hidden body. The displayed setup hints are qualitative; adjust the camera comfortably and verify the preview. When hips are off-screen, hip-based torso angles show N/A rather than using the model's guessed hips. Shoulder-line tilt and reliable head measurements remain usable. Front-view forward-depth estimates are less reliable than a diagonal view. Feedback compares visible measurements with your personal reference, not a clinician-validated ideal. A reference must be saved before posture scores or corrective alerts.
 
 ## Design and data
 
